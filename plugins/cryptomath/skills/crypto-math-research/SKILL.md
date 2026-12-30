@@ -39,7 +39,7 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 
 - 先查直接证明、已有定理或能覆盖歧义的最小反例。仅在需要计算时调用适合的精确算术工具，例如用 `gf_linear_algebra` 求有限域上矩阵的核。
 - 仅在多步任务需要一份结构化研究计划时使用 `research_brief`。传入已提取的问题、目标、对象和假设，再核对返回计划是否覆盖实际命题。
-- 标明结论的依据：`[PROVED]` 完整证明；`[COMPUTED]` 指定范围内的精确结果；`[EVIDENCE]` 部分实验或启发式证据；`[OPEN]` 未解决的命题或证明缺口。
+- 标明结论的依据：`[PROVED]` 完整证明；`[LEAN-VERIFIED]` 已通过 Lean 检查且公理依赖干净（必须同时满足 `lean_check` 退出码 0 与 `#print axioms` 检查通过）；`[COMPUTED]` 指定范围内的精确结果；`[EVIDENCE]` 部分实验或启发式证据；`[OPEN]` 未解决的命题或证明缺口。`lean_check` 退出码 0 本身不够，不能仅凭它标 `[LEAN-VERIFIED]`。
 - 区分样本检查与全称证明：对有限样本集 S 的通过记录只能标为 `[COMPUTED] over S`；只有覆盖全部有效输入或给出证明，才能支持全称结论。
 
 ## 工作流程
@@ -65,7 +65,7 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 ### 5. 小参数实验
 - 使用 `sbox_analysis`、`boolean_analysis`、`gf2_poly`、`modular_arithmetic`、`gf_linear_algebra`、`lattice_lll`、`sat_solve`、`boolean_poly_solve`。
 - 先玩具规模（4 位 S 盒、2–4 轮、小素数、≤16 维格、≤16 变量的布尔系统），报告精确输入与输出。
-- 用证据标签：`[PROVED]` 完整论证；`[COMPUTED]` 有界穷举/精确计算；`[EVIDENCE]` 部分实验或启发式；`[OPEN]` 猜想或缺口。
+- 用证据标签：`[PROVED]` 完整论证；`[LEAN-VERIFIED]` 机器检查通过且公理依赖干净；`[COMPUTED]` 有界穷举/精确计算；`[EVIDENCE]` 部分实验或启发式；`[OPEN]` 猜想或缺口。
 - 明确实验局限：玩具规模结论不外推到 128 位，不构成安全证明。
 
 ### 6. 对照文献与界
@@ -87,7 +87,7 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
    - 假设（尤其独立性、随机置换/理想密码、密钥暴露等）；
    - 求解路线与验收标准（证明、反例、精确计算）；
    - 与原子问题的关系：等价 / 充分条件（单向内约化）/ 放宽或加强。
-4. **逐个求解并验证。** 能证明的写完整证明；能做精确计算的用 cryptomath 工具并报告参数；能找反例的先试小参数。每个结论标 `[PROVED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`。
+4. **逐个求解并验证。** 能证明的写完整证明；能做精确计算的用 cryptomath 工具并报告参数；能找反例的先试小参数。每个结论标 `[PROVED]` / `[LEAN-VERIFIED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`。
 5. **递归拆分。** 某个子问题仍难时，把它本身作为新问题再次调用 `decompose_problem`（已有假设写进 `primitive` / `parameters`），直到每个分支都可证明、可穷举验证或明确标为开放问题。
 6. **回代（lifting）。** 按依赖顺序把子问题结论组合起来，回到原命题 C；明确哪些部分已解决、哪些只是条件结论、哪些仍未覆盖。
 7. **交接卡。** `decompose_problem` 的每个 Handoff prompt 是自包含的纯数学问题，可原样交给其他数学求解者（例如经 TwinRelay 交给 Codex）。只发送数学命题与全部假设；不省略假设、不偷偷弱化命题，也不把“去掉限制”当作化简。
@@ -104,14 +104,19 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 
 ## 用 Lean 4 验证形式化证明
 
-用户要求 Lean 代码、机器检查证明或继续已有 Lean 项目时，先完成上面的命题提取，再进入 Lean：
+用户要求 Lean 代码、机器检查证明或继续已有 Lean 项目时，先完成上面的命题提取，再按以下流程推进。完整说明、诊断表与报告模板见 [lean-workflow.md](references/lean-workflow.md)。
 
-1. **对照自然语言与 Lean 声明。** 先确定类型、量词、参数依赖和显式假设。区分规范与实现。如果调用者只要求形式化命题，交付声明草稿并标明证明状态。
-2. **沿用项目环境。** 有 `lean-toolchain` 和 Lake 配置时，在项目根目录沿用已有版本和导入：用 `lake env lean <file.lean>` 检查单个文件，用 `lake build` 验证受影响的项目目标。无项目依赖的独立文件可用 `lean <file.lean>`。先用相应命令的 `--version` 检查环境。插件不自动安装 Lean 或 Mathlib。
-3. **根据诊断修复证明。** 区分缺少导入、类型错误和未完成的证明目标。查找匹配的现有引理或补齐中间引理。保留原命题的语义，更改定义或前提时说明原因。
-4. **区分编译结果和证明状态。** 完成证明后用 `#print axioms theoremName` 查看依赖。含 `sorryAx` 或未获用户认可的新增公理时，报告证明缺口。只有实际通过 Lean 检查且依赖明确的结果才标为 Lean 已验证。工具链不可用时，交付代码并标为未编译。
+1. **先写声明，显式列出假设。** 把提取出的命题写成 Lean 声明（`theorem`/`lemma`/`def`），显式写出全部假设，例如有效输入约束、参数范围与独立性前提；把规范与实现分开。区分要证的结论和它依赖的引理，不要用 `sorry` 占位却当成已完成。调用者只要求形式化命题时，交付声明草稿并标明证明状态。
+2. **先用 `lean_audit` 做静态扫描（不需要 Lean 工具链）。** 一次传入 `file` 或 `source` 之一：找出 `sorry`/`admit` 证明缺口；标出 `axiom`/`constant`/`unsafe`/`native_decide`/`#eval`/`run_cmd` 等可信假设或逃逸 token；统计声明、列出 `#print axioms` 目标并检查块注释配对。它是正则级静态扫描，不编译文件，可能命中注释或字符串里的词，**不是证明检查器**。
+3. **有工具链时再用 `lean_check` 做真实检查。** 指定 `file`，按项目情况选择 `mode`：`lean`（独立文件，`lean <file>`）；`lake-env-lean`（Lake 项目内 `lake env lean <file>`，需要 `project_root`）；`lake-build`（项目根目录 `lake build`，需要 `project_root`）。可执行文件发现顺序：`lean` 为 `lean_bin` → `CRYPTOMATH_LEAN_BIN` → `LEAN_BIN` → `PATH` → `~/.elan/bin`；`lake` 为 `lake_bin` → `CRYPTOMATH_LAKE_BIN` → `LAKE_BIN` → 显式/环境变量提供且可解析的 `lean` 线索的同级 `lake` → `PATH` → `~/.elan/bin`（Lake 模式独立解析 `lake`，不要求先解析 `lean`）；`timeout_sec` 范围 5–120 秒，默认 30。输出包含命令、工作目录、工具链版本、退出码与诊断。插件**从不自动安装** Lean、elan 或 Mathlib；找不到工具链时如实报告，交付代码并标为未编译。
+4. **把 `#print axioms` 作为必要步骤。** 在文件里加入 `#print axioms <theorem>`（可先用 `lean_audit` 确认目标在列），设置好要检查的定理后读取 `lean_check` 输出。出现 `sorryAx`、`Lean.ofReduceBool`（`native_decide` 常引入）或任何未经用户认可的自定义公理，都算证明缺口，必须修复或如实报告。
+5. **只在两个条件同时满足时标 `[LEAN-VERIFIED]`。** 即 `lean_check` 退出码为 0 **且** `#print axioms` 依赖已检查干净。退出码 0 本身不够：Lean 可能带着 `sorry` 警告通过，也可能依赖额外公理。否则标 `[OPEN]` 或注明“未编译/未验证”；不得把静态扫描通过或单次 `lean_check` 退出 0 说成已验证。
+6. **根据诊断修复并保持语义。** 区分缺少导入、类型错误和未完成的证明目标；查找或补齐中间引理。可以修正定义或前提，但要说明原因，不弱化原命题；改动声明或假设后重新运行 `lean_audit` 与 `lean_check`，工具的 `--version` 只用于确认环境，不代替检查。
+7. **守住信任边界。** Lean elaboration 可以执行代码（`#eval`、自定义 elaborator、`run_cmd`），`lake` 也可能按项目 Lake 配置获取依赖或运行构建脚本，因此只对可信的 Lean 文件与项目运行 `lean_check`。插件工具本身不下载、不安装工具链、不访问网络，但 Lean/Lake 进程可能产生副作用；超时不是安全沙箱。
 
-示例见 [CodecRoundTrip.lean](references/CodecRoundTrip.lean)：它保留“有效输入”限制，把往返性质建模为显式假设，并证明编码在有效输入上是单射。示例只使用 Lean 核心库，可在插件技能目录下运行 `lean references/CodecRoundTrip.lean`。双语形式化示例见 [formalization-examples.md](references/formalization-examples.md)。
+常见诊断与修复：`unknown identifier`/`unknown namespace` 检查导入、命名空间与拼写；`type mismatch` 检查隐式参数、类型转换与定义是否一致；`unsolved goals` 补全证明，确实补不出时保留为缺口；`unknown module prefix` 或导入失败改用 `lake-env-lean` 并确认 `project_root` 与依赖；工具链版本不匹配时对齐 `lean-toolchain`；出现 `sorry` 警告说明仍有证明缺口。更多对照见 [lean-workflow.md](references/lean-workflow.md)。
+
+示例见 [CodecRoundTrip.lean](references/CodecRoundTrip.lean)：它保留“有效输入”限制，把往返性质建模为显式假设，并证明编码在有效输入上是单射；示例只使用 Lean 核心库，可在插件技能目录下运行 `lean references/CodecRoundTrip.lean`，并可用 `lean_audit` 静态确认其中没有 `sorry`。双语形式化示例见 [formalization-examples.md](references/formalization-examples.md)。
 
 ## 自查清单（交稿前逐条过）
 - 是否混淆随机置换与随机函数、前向与后向查询、信息论与计算安全？
@@ -123,7 +128,7 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 - 证明中是否循环论证、把必要条件当充分条件、漏掉量词？
 - 引用是否真实可核实？
 - 分解出的每个子问题是否自包含、假设是否完整、是否标明与原问题的关系（等价/充分/放宽）？
-- 若使用 Lean：是否实际运行了检查？`#print axioms` 是否干净（无 `sorryAx`、无未获认可的新增公理）？未编译时是否如实标注？
+- 若使用 Lean：是否实际运行了 `lean_audit` 与 `lean_check`？`#print axioms` 是否干净（无 `sorryAx`、无 `Lean.ofReduceBool`、无未获认可的新增公理）？是否只在检查退出码为 0 且公理依赖干净时才标 `[LEAN-VERIFIED]`？未编译或工具链不可用时是否如实标注、从未声称已验证？
 
 ## 工具速查（MCP 服务器 `cryptomath`，工具名不带前缀）
 
@@ -140,6 +145,8 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 | `modular_arithmetic` | 初级数论（幂模、gcd/egcd、CRT、素性、分解、阶、Legendre/Jacobi、小规模离散对数） | `operation`、`a`、`b`、`modulus`、`residues`/`moduli`、`bound` |
 | `gf_linear_algebra` | F_p 上 RREF、秩、行列式、逆、核、解线性方程组 | `operation`、`matrix`、`modulus`、`rhs` |
 | `lattice_lll` | 小维数整数格的精确 LLL 约化 | `basis`、`delta` |
+| `lean_audit` | 静态扫描 Lean 4 源码：`sorry`/`admit` 缺口、`axiom`/`unsafe`/`native_decide`/`#eval` 等 token、声明计数、`#print axioms` 目标与块注释配对；不需要 Lean 工具链，不是证明检查器 | `file` 或 `source`（二选一；`source` ≤200,000 字符，`file` ≤1MB） |
+| `lean_check` | 在本地 Lean/Lake 工具链上真实检查（`lean <file>`、`lake env lean <file>`、`lake build`）；报告命令、版本、退出码与输出；从不安装 Lean 或 Mathlib | `file`、`mode`（`lean`、`lake-env-lean`、`lake-build`，默认 `lean`）、`project_root`、`lean_bin`、`lake_bin`、`timeout_sec`（5–120，默认 30） |
 | `about` | 查看工具清单与限制 | 无 |
 
 调用示例：
@@ -176,6 +183,14 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 {"name":"gf_linear_algebra","arguments":{"operation":"kernel","matrix":[[1,1,0],[0,1,1]],"modulus":2}}
 ```
 
+```json
+{"name":"lean_audit","arguments":{"source":"theorem foo : True := by sorry"}}
+```
+
+```json
+{"name":"lean_check","arguments":{"file":"references/CodecRoundTrip.lean","mode":"lean","timeout_sec":60}}
+```
+
 如果 MCP 工具不可用，可手写等价的标准库 Python 完成同样计算；保持精确算术（整数、有理数、有限域），避免浮点误差影响结论。
 
 ## 写作风格
@@ -183,4 +198,4 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 - 公式用 LaTeX 或清晰的纯文本数学记号；符号前后一致；表格适合对照多个指标。
 - 每个指标说明“它约束什么、不约束什么”。
 - 区分定理、实验事实、启发式论证与猜想；面向预印本/审稿标准写作。
-- 指标定义与工具输出解释见 `references/analytic-definitions.md`；分解模式见 `references/decomposition-patterns.md`；形式化与 Lean 示例见 `references/formalization-examples.md` 与 `references/CodecRoundTrip.lean`；常用文献见 `references/literature.md`。
+- 指标定义与工具输出解释见 `references/analytic-definitions.md`；分解模式见 `references/decomposition-patterns.md`；形式化与 Lean 示例见 `references/formalization-examples.md` 与 `references/CodecRoundTrip.lean`；Lean 4 深度工作流、常见诊断与报告模板见 `references/lean-workflow.md`；常用文献见 `references/literature.md`。

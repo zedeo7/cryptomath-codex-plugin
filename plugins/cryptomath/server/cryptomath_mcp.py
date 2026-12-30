@@ -5,9 +5,12 @@
 Exact, small-scale mathematical tools for cryptography research:
   research_brief, formalize_request, decompose_problem, sat_solve,
   boolean_poly_solve, sbox_analysis, boolean_analysis, gf2_poly,
-  modular_arithmetic, gf_linear_algebra, lattice_lll, about.
+  modular_arithmetic, gf_linear_algebra, lattice_lll, lean_audit,
+  lean_check, about.
 
-All computation is local and deterministic. Parameter limits are explicit
+Most tools are local and deterministic. lean_audit is a static scan of Lean
+source; lean_check invokes a local Lean/Lake toolchain that the user already
+has (the server never installs Lean or Mathlib). Parameter limits are explicit
 so that every tool call stays cheap and reproducible.
 """
 from __future__ import annotations
@@ -25,9 +28,10 @@ if _SERVER_DIR not in sys.path:
     sys.path.insert(0, _SERVER_DIR)
 import decompose_data  # noqa: E402  (local module next to this file)
 import formalize_data  # noqa: E402  (local module next to this file)
+import lean_data  # noqa: E402  (local module next to this file)
 
 SERVER_NAME = "cryptomath"
-SERVER_VERSION = "1.3.0"
+SERVER_VERSION = "1.4.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 MAX_GF2_BITS = 1024
@@ -159,6 +163,7 @@ def tool_research_brief(args: Dict[str, Any]) -> str:
         "## Evidence labels to use in the write-up",
         "",
         "- [PROVED] complete argument with all cases checked.",
+        "- [LEAN-VERIFIED] Lean check exited 0 and `#print axioms` output is clean (no sorryAx, Lean.ofReduceBool, or unapproved axioms).",
         "- [COMPUTED] exact exhaustive or bounded computation with stated parameters.",
         "- [EVIDENCE] partial experiments or heuristic reasoning; does not prove the general claim.",
         "- [OPEN] conjecture or unresolved gap.",
@@ -1164,6 +1169,20 @@ def tool_formalize_request(args: Dict[str, Any]) -> str:
         raise ToolError(str(exc))
 
 
+def tool_lean_audit(args: Dict[str, Any]) -> str:
+    try:
+        return lean_data.build_lean_audit(args)
+    except ValueError as exc:
+        raise ToolError(str(exc))
+
+
+def tool_lean_check(args: Dict[str, Any]) -> str:
+    try:
+        return lean_data.build_lean_check(args)
+    except ValueError as exc:
+        raise ToolError(str(exc))
+
+
 # ---------------------------------------------------------------------------
 # SAT solver (DPLL with unit propagation, bitset-based, exact up to a node limit)
 # ---------------------------------------------------------------------------
@@ -1460,7 +1479,7 @@ def tool_about(args: Dict[str, Any]) -> str:
     return "\n".join([
         "# CryptoMath — local cryptography mathematics toolkit",
         "",
-        "Tools (all local, deterministic, dependency-free Python):",
+        "Tools (dependency-free Python). Math tools are local and deterministic; the Lean tools run locally and depend on your installed Lean/Lake toolchain:",
         "- research_brief: structure a cryptography question into a formal research plan.",
         "- formalize_request: turn a natural-language request into a Research Request Card (restatement, object/context, missing information, operational-signal check, 3 faithful math reformulations, optional pure-math handoff prompt; withholds the handoff when operational signals are detected).",
         "- decompose_problem: split a question into 2-8 self-contained pure-math subproblems selected from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general), with a lifting plan and optional handoff prompts carrying a Scope header.",
@@ -1472,9 +1491,10 @@ def tool_about(args: Dict[str, Any]) -> str:
         "- modular_arithmetic: powmod, gcd, egcd, invmod, CRT, primality, factorization (n <= 10^12), order, Legendre/Jacobi, bounded discrete log.",
         "- gf_linear_algebra: RREF, rank, determinant, inverse, kernel, solve over F_p (p prime, default 2).",
         "- lattice_lll: exact-arithmetic LLL on small integer bases (<= 16 dimensions, 64-bit entries).",
+        "- lean_audit: static Lean 4 source audit (no toolchain needed): sorry/admit gaps, axiom/constant/unsafe/native_decide/#eval/run_cmd tokens, declaration counts, #print axioms targets, block-comment balance; not a proof checker.",
+        "- lean_check: run a real Lean 4 / Lake check with a local toolchain if available (modes lean, lake-env-lean, lake-build; 5-120 s timeout; never installs Lean; runs only trusted files because Lean elaboration can execute code).",
         "",
-        "Limits are deliberately small so that calls are fast and reproducible. No network access;",
-        "no files are read or written by the server.",
+        "Limits are deliberately small so that calls are fast and reproducible. Math tools use no network access. lean_audit reads only the .lean file or inline source you pass. lean_check runs your local lean/lake, which may read project files, toolchain and dependencies and (for lake build) write build artifacts; the server writes nothing itself and never installs Lean/Lake.",
     ])
 
 
@@ -1482,10 +1502,16 @@ def tool_about(args: Dict[str, Any]) -> str:
 # Tool registry
 # ---------------------------------------------------------------------------
 
-def _schema(properties: Dict[str, Any], required: Optional[List[str]] = None) -> Dict[str, Any]:
+def _schema(properties: Dict[str, Any], required: Optional[List[str]] = None,
+            one_of: Optional[List[Dict[str, Any]]] = None,
+            all_of: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     schema: Dict[str, Any] = {"type": "object", "properties": properties}
     if required:
         schema["required"] = required
+    if one_of:
+        schema["oneOf"] = one_of
+    if all_of:
+        schema["allOf"] = all_of
     return schema
 
 
@@ -1612,6 +1638,26 @@ TOOL_SPECS = [
         }, ["equations"]),
     },
     {
+        "name": "lean_audit",
+        "description": "Static audit of Lean 4 source (no Lean toolchain needed): flags sorry/admit proof gaps and axiom/constant/unsafe/native_decide/#eval/run_cmd tokens, counts declarations, lists #print axioms targets, and checks block-comment balance. Regex/line based, so it may match words inside comments or strings; it is NOT a proof checker. Use it before/after lean_check and include #print axioms <theorem> in the file.",
+        "inputSchema": _schema({
+            "file": {"type": "string", "description": "Path to a .lean file (provide exactly one of file or source; file <= 1,000,000 bytes)."},
+            "source": {"type": "string", "maxLength": 200000, "description": "Inline Lean 4 source (provide exactly one of file or source; <= 200,000 chars)."},
+        }, one_of=[{"required": ["file"]}, {"required": ["source"]}]),
+    },
+    {
+        "name": "lean_check",
+        "description": "Run a real Lean 4 / Lake check when a local toolchain is available. Modes: lean (lean <file>), lake-env-lean (lake env lean <file> in project_root), lake-build (lake build in project_root). Discovers lean/lake from explicit args, CRYPTOMATH_LEAN_BIN/LEAN_BIN/CRYPTOMATH_LAKE_BIN/LAKE_BIN, PATH, ~/.elan/bin; never installs Lean/Mathlib; timeout 5-120 s (process tree is killed on timeout); output capped at 20,000 chars; no shell is used (Windows .cmd/.bat wrappers are rejected — point to the real lean.exe/lake.exe; a .py file passed as lean_bin/lake_bin is run with the current Python interpreter for tests/local wrappers). Lean elaboration can execute code (#eval, custom elaborators, run_cmd): run only trusted files. Exit code 0 alone does not rule out sorry or extra axioms: also run lean_audit and inspect #print axioms output.",
+        "inputSchema": _schema({
+            "file": {"type": "string", "description": "Path to the .lean file to check."},
+            "mode": {"type": "string", "enum": ["lean", "lake-env-lean", "lake-build"], "default": "lean", "description": "lean: standalone file; lake-env-lean: single file in the Lake project environment; lake-build: build the whole Lake project."},
+            "project_root": {"type": "string", "description": "Lake project root (directory containing lakefile.lean or lakefile.toml); required for lake-env-lean and lake-build."},
+            "lean_bin": {"type": "string", "maxLength": 500, "description": "Optional path/command for the lean executable (real .exe or a .py wrapper; .cmd/.bat are rejected; default: CRYPTOMATH_LEAN_BIN, LEAN_BIN, PATH, ~/.elan/bin)."},
+            "lake_bin": {"type": "string", "maxLength": 500, "description": "Optional path/command for the lake executable (real .exe or a .py wrapper; .cmd/.bat are rejected; default: CRYPTOMATH_LAKE_BIN, LAKE_BIN, sibling of an explicit/env lean hint, PATH, ~/.elan/bin)."},
+            "timeout_sec": {"type": "integer", "minimum": 5, "maximum": 120, "default": 30},
+        }, ["file"], all_of=[{"if": {"properties": {"mode": {"enum": ["lake-env-lean", "lake-build"]}}, "required": ["mode"]}, "then": {"required": ["project_root"]}}]),
+    },
+    {
         "name": "about",
         "description": "List the CryptoMath tools, their mathematical scope, and parameter limits.",
         "inputSchema": _schema({}),
@@ -1630,6 +1676,8 @@ TOOLS = {
     "modular_arithmetic": tool_modular_arithmetic,
     "gf_linear_algebra": tool_gf_linear_algebra,
     "lattice_lll": tool_lattice_lll,
+    "lean_audit": tool_lean_audit,
+    "lean_check": tool_lean_check,
     "about": tool_about,
 }
 

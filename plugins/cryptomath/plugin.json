@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cryptomath",
-  "version": "1.3.0",
-  "description": "Cryptography mathematics research copilot: request clarification, formalization, pure-math decomposition of hard questions, Lean 4 proof-checking guidance, exact toy-model experiments, and rigorous theory writing.",
+  "version": "1.4.0",
+  "description": "Cryptography mathematics research copilot: request clarification, formalization, pure-math decomposition of hard questions, Lean 4 audit and proof-checking tools, exact toy-model experiments, and rigorous theory writing.",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
@@ -10,7 +10,7 @@
         "displayName": "CryptoMath 密码学数学研究台",
         "logo": "./assets/cryptomath.svg",
         "shortDescription": "把密码学问题当作严格数学来做：形式化、证明、可复现的玩具实验。",
-        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: a request card that surfaces missing information and operational-signal wording before you ask a model (without hiding intent), formal research briefs, pure-math decomposition with scope-headed handoff prompts for hard or stuck questions, claim extraction and lowest-cost verification guidance, optional Lean 4 proof-checking instructions with a core-library example, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
+        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: a request card that surfaces missing information and operational-signal wording before you ask a model (without hiding intent), formal research briefs, pure-math decomposition with scope-headed handoff prompts for hard or stuck questions, claim extraction and lowest-cost verification guidance, Lean 4 audit (sorry/admit/axiom/unsafe/native_decide/#eval scan, declaration counts, #print axioms targets) and optional real Lean/Lake checks when a local toolchain is installed, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
         "developerName": "CryptoMath",
         "category": "Productivity",
         "defaultPrompt": [
@@ -18,7 +18,8 @@
           "分析这个 S 盒的差分均匀性、线性偏差和代数次数，并解释这些指标能说明什么、不能说明什么。",
           "为这个小参数模型设计可复现实验，区分已证明的结论和实验证据。",
           "把这个卡住的密码学难题拆成几个自包含的纯数学子问题，并生成可以交给其他求解者的纯数学交接卡。",
-          "先帮我澄清这个密码学问题的研究背景、缺失信息与可接受的纯数学表述，再决定是否拆分。"
+          "先帮我澄清这个密码学问题的研究背景、缺失信息与可接受的纯数学表述，再决定是否拆分。",
+          "用 lean_audit 审计这个 Lean 4 证明的 sorry/axiom，再用 lean_check 实际检查并解读诊断。"
         ]
       }
     }

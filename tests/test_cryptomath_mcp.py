@@ -7,8 +7,11 @@ Run:  python tests/test_cryptomath_mcp.py -v
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -263,8 +266,215 @@ class ToolUnitTests(unittest.TestCase):
 
     def test_about_lists_all_tools(self):
         text = cm.tool_about({})
-        for name in ("research_brief", "formalize_request", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
+        for name in ("research_brief", "formalize_request", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll", "lean_audit", "lean_check"):
             self.assertIn(name, text)
+
+    # ------------------------------------------------------------------
+    # Lean 4 static audit and real toolchain check (v1.4.0)
+    # ------------------------------------------------------------------
+
+    def _temp_dir(self):
+        tmpdir = tempfile.mkdtemp(prefix="cryptomath-lean-")
+        self.addCleanup(shutil.rmtree, tmpdir, True)
+        return tmpdir
+
+    def _temp_lean_file(self, content, name="Test.lean"):
+        path = os.path.join(self._temp_dir(), name)
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+        return path
+
+    def _make_fake_tool(self, name, marker, exit_code, directory=None):
+        """Create a fake `lean`/`lake` as a .py wrapper run via sys.executable.
+
+        The wrapper answers every invocation (including `--version`) with the
+        marker, a fake version line, and the chosen exit code, so the tests do
+        not depend on how the tool orders its version probe.
+        """
+        path = os.path.join(directory or self._temp_dir(), name + ".py")
+        lines = [
+            "import sys",
+            "print(%r)" % marker,
+            "print('Lean (version 4, fake)')",
+            "sys.exit(%d)" % exit_code,
+        ]
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+        return path
+
+    def _make_fake_lean(self, marker, exit_code, directory=None):
+        return self._make_fake_tool("lean", marker, exit_code, directory)
+
+    def _make_fake_lake(self, marker, exit_code, directory=None):
+        return self._make_fake_tool("lake", marker, exit_code, directory)
+
+    def test_lean_audit_flags_sorry_axiom_and_escape_tokens(self):
+        source = "\n".join([
+            "theorem foo : True := by sorry",
+            "axiom extra : False",
+            "#eval 1+1",
+            "#check native_decide",
+            "#print axioms foo",
+            "",
+        ])
+        text = cm.tool_lean_audit({"source": source})
+        self.assertIn("# Lean 4 static audit", text)
+        self.assertIn("- proof-gap tokens: sorry=1, admit=0", text)
+        self.assertIn("- trusted/escape tokens: axiom=1, constant=0, unsafe=0, native_decide=1, #eval=1, run_cmd=0", text)
+        self.assertIn("theorem=1,", text)
+        self.assertIn("sorry=1", text)
+        self.assertIn("axiom=1", text)
+        self.assertIn("PROOF GAPS FOUND", text)
+        self.assertIn("Trusted/escape tokens found", text)
+        self.assertIn("[sorry]", text)
+        self.assertIn("[axiom]", text)
+        self.assertIn("#print axioms targets: foo", text)
+        self.assertIn("Static scan only", text)
+
+    def test_lean_audit_clean_codec_roundtrip_reference(self):
+        path = os.path.join(PLUGIN, "skills", "crypto-math-research", "references", "CodecRoundTrip.lean")
+        text = cm.tool_lean_audit({"file": path})
+        self.assertIn("# Lean 4 static audit", text)
+        self.assertIn("No sorry/admit tokens found", text)
+        self.assertIn("- proof-gap tokens: sorry=0, admit=0", text)
+        self.assertIn("- trusted/escape tokens: axiom=0, constant=0, unsafe=0, native_decide=0, #eval=0, run_cmd=0", text)
+        self.assertIn("- declarations: theorem=1, lemma=0,", text)
+        self.assertIn("theorem=1", text)
+        self.assertIn("#print axioms targets: encode_injective_on_valid", text)
+        self.assertNotIn("PROOF GAPS FOUND", text)
+
+    def test_lean_audit_validation(self):
+        clean = "theorem t : True := trivial\n"
+        path = self._temp_lean_file(clean)
+        # both file and source, and neither, are rejected
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_audit({"file": path, "source": clean})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_audit({})
+        # a temporary .lean file is accepted
+        text = cm.tool_lean_audit({"file": path})
+        self.assertIn("# Lean 4 static audit", text)
+        self.assertIn("No sorry/admit tokens found", text)
+        # a file with the wrong extension is rejected
+        bad = self._temp_lean_file("not lean\n", name="notes.txt")
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_audit({"file": bad})
+        # inline sources above 200000 chars are rejected
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_audit({"source": "x" * 200001})
+
+    def test_lean_check_fake_success(self):
+        lean = self._make_fake_lean("LEAN-FAKE-OK", 0)
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        text = cm.tool_lean_check({"file": path, "lean_bin": lean})
+        self.assertIn("exit code: 0", text)
+        self.assertIn("PASS", text)
+        self.assertIn("LEAN-FAKE-OK", text)
+
+    def test_lean_check_fake_failure(self):
+        lean = self._make_fake_lean("LEAN-FAKE-ERR", 1)
+        path = self._temp_lean_file("theorem bad : True := by sorry\n")
+        text = cm.tool_lean_check({"file": path, "lean_bin": lean})
+        self.assertIn("exit code: 1", text)
+        self.assertIn("FAIL", text)
+        self.assertIn("LEAN-FAKE-ERR", text)
+
+    def test_lean_check_missing_toolchain_message(self):
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        with self.assertRaises(cm.ToolError) as ctx:
+            cm.tool_lean_check({"file": path, "lean_bin": "definitely-not-a-real-lean-binary-xyz"})
+        self.assertIn("Lean toolchain not found", str(ctx.exception))
+
+    def test_lean_check_validation_errors(self):
+        lean = self._make_fake_lean("LEAN-FAKE-OK", 0)
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        # non-.lean file
+        bad = self._temp_lean_file("not lean\n", name="notes.txt")
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_check({"file": bad, "lean_bin": lean})
+        # lake-env-lean without project_root (a lake binary is supplied so that
+        # the missing project root is the only invalid input)
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_check({"file": path, "mode": "lake-env-lean", "lean_bin": lean, "lake_bin": lean})
+        # timeout_sec below the allowed range
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lean_check({"file": path, "lean_bin": lean, "timeout_sec": 1})
+
+    def test_lean_check_handles_spaces_and_ampersand_in_paths(self):
+        tmpdir = os.path.join(self._temp_dir(), "crypto math lean")
+        os.makedirs(tmpdir)
+        # the fake lean wrapper itself lives in a directory whose name has a space
+        lean = self._make_fake_lean("LEAN-FAKE-OK", 0, directory=tmpdir)
+        # and the .lean file name contains an ampersand (no shell may interpret it)
+        path = os.path.join(tmpdir, "A & B.lean")
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("theorem ok : True := trivial\n")
+        text = cm.tool_lean_check({"file": path, "lean_bin": lean, "mode": "lean"})
+        self.assertIn("exit code: 0", text)
+        self.assertIn("PASS", text)
+        self.assertIn("LEAN-FAKE-OK", text)
+
+    def test_lean_check_rejects_windows_batch_wrapper(self):
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        batch = os.path.join(self._temp_dir(), "lean.cmd")
+        with open(batch, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("@echo off\necho LEAN-FAKE-OK\nexit /b 0\n")
+        with self.assertRaises(cm.ToolError) as ctx:
+            cm.tool_lean_check({"file": path, "lean_bin": batch})
+        message = str(ctx.exception).lower()
+        self.assertTrue(
+            (".cmd" in message) or ("batch" in message) or ("cmd.exe" in message),
+            "batch-wrapper rejection should explain itself: " + str(ctx.exception),
+        )
+
+    def test_lean_check_lake_build_does_not_require_lean(self):
+        lake = self._make_fake_lake("LAKE-FAKE-OK", 0)
+        project = self._temp_dir()
+        with open(os.path.join(project, "lakefile.toml"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write('name = "Fake"\n')
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        text = cm.tool_lean_check({
+            "file": path,
+            "mode": "lake-build",
+            "project_root": project,
+            "lean_bin": "definitely-not-real-lean-binary-xyz",
+            "lake_bin": lake,
+        })
+        self.assertIn("mode: lake-build", text)
+        self.assertIn("exit code: 0", text)
+        self.assertIn("PASS", text)
+        self.assertIn("LAKE-FAKE-OK", text)
+
+    def test_lean_check_lake_env_lean_with_fake_lake(self):
+        lean = self._make_fake_lean("LEAN-FAKE-OK", 0)
+        lake = self._make_fake_lake("LAKE-FAKE-OK", 0)
+        project = self._temp_dir()
+        with open(os.path.join(project, "lakefile.lean"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("import Lake\nopen Lake DSL\n")
+        path = self._temp_lean_file("theorem ok : True := trivial\n")
+        text = cm.tool_lean_check({
+            "file": path,
+            "mode": "lake-env-lean",
+            "project_root": project,
+            "lean_bin": lean,
+            "lake_bin": lake,
+        })
+        self.assertIn("mode: lake-env-lean", text)
+        self.assertIn("exit code: 0", text)
+        self.assertIn("PASS", text)
+        self.assertIn("LAKE-FAKE-OK", text)
+
+    def test_run_process_timeout_is_bounded(self):
+        script = (
+            "import subprocess, sys, time; "
+            "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+            "time.sleep(30)"
+        )
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            cm.lean_data._run_process([sys.executable, "-c", script], None, 1)
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 8.0)
 
 
     def test_decompose_symmetric_selects_differential_subproblem(self):
@@ -384,12 +594,14 @@ class McpProtocolTests(unittest.TestCase):
             proc.stdin.flush()
             listing = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             names = [t["name"] for t in listing["result"]["tools"]]
-            self.assertEqual(len(names), 12)
+            self.assertEqual(len(names), 14)
             self.assertIn("sbox_analysis", names)
             self.assertIn("formalize_request", names)
             self.assertIn("decompose_problem", names)
             self.assertIn("sat_solve", names)
             self.assertIn("boolean_poly_solve", names)
+            self.assertIn("lean_audit", names)
+            self.assertIn("lean_check", names)
             call = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": PRESENT_SBOX}}})
             self.assertFalse(call["result"]["isError"])
@@ -402,6 +614,10 @@ class McpProtocolTests(unittest.TestCase):
                 "name": "formalize_request", "arguments": {"request": "证明这个协议归约"}}})
             self.assertFalse(call3["result"]["isError"])
             self.assertIn("研究请求卡", call3["result"]["content"][0]["text"])
+            call4 = rpc({"jsonrpc": "2.0", "id": 22, "method": "tools/call", "params": {
+                "name": "lean_audit", "arguments": {"source": "theorem foo : True := by sorry\n#print axioms foo\n"}}})
+            self.assertFalse(call4["result"]["isError"])
+            self.assertIn("sorry=", call4["result"]["content"][0]["text"])
             bad = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": [1, 2, 3]}}})
             self.assertTrue(bad["result"]["isError"])

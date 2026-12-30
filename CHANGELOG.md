@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.0 — 2026-12-30
+
+### Added
+- `lean_audit` MCP tool: static Lean 4 source audit that works without any Lean toolchain — flags `sorry`/`admit` proof gaps and `axiom`/`constant`/`unsafe`/`native_decide`/`#eval`/`run_cmd` tokens, counts declarations, lists `#print axioms` targets, and checks block-comment balance. Explicitly not a proof checker (regex/line scan).
+- `lean_check` MCP tool: real Lean 4 / Lake verification when a local toolchain is available — modes `lean`, `lake-env-lean`, `lake-build`; discovers lean/lake from explicit args, `CRYPTOMATH_LEAN_BIN`/`LEAN_BIN`/`CRYPTOMATH_LAKE_BIN`/`LAKE_BIN`, PATH, or `~/.elan/bin`; never installs Lean/Mathlib; 5–120 s timeout that kills the whole process tree, 20,000-char output cap (including the truncation note); clear error when no toolchain is present; no shell is used (Windows `.cmd`/`.bat` wrappers are rejected; a `.py` wrapper runs under the current Python interpreter for tests/local wrappers); trust boundary documented (Lean elaboration can execute code).
+- `references/lean-workflow.md`: static-vs-real workflow, token table, diagnostics/fixes table, `CodecRoundTrip.lean` walkthrough, Lake layout, trust/security notes, handoff and report templates, limitations.
+- `[LEAN-VERIFIED]` evidence label: requires `lean_check` exit code 0 AND clean `#print axioms` (no `sorryAx`, `Lean.ofReduceBool`, or unapproved axioms); static audit or exit 0 alone is not enough.
+- SKILL.md: expanded Lean 4 workflow (declarations → `lean_audit` → `lean_check` → `#print axioms` → label), `lean_audit`/`lean_check` tool rows and examples, updated self-check.
+- README (bilingual): v1.4.0 feature highlights, Lean tool rows, 'Lean 4 proof checking, deepened' section, examples, evidence labels.
+- Tests: new coverage for `lean_audit` (tokens, declaration counts, `#print axioms` targets, clean `CodecRoundTrip.lean`, validation), `lean_check` (fake `.py` Lean exit 0/1 wrappers on all platforms, missing toolchain, invalid inputs, paths with spaces/`&`, `.cmd` rejection, `lake-env-lean`/`lake-build` modes, bounded process-tree timeout), about list, and MCP tools/list (14 tools). 57 tests total.
+- Review hardening: removed all `cmd.exe` usage (`.cmd`/`.bat` wrappers are rejected instead of invoked), so file paths cannot inject cmd metacharacters; `lean_check` uses `Popen` with process-tree termination on timeout and a bounded output drain; `mcp.json` tool timeout raised to 150 s; Windows timeout cleanup resolves `taskkill` via `%SystemRoot%\System32\taskkill.exe`; env-var values are no longer echoed in missing-toolchain errors; `lake-env-lean`/`lake-build` no longer require a discoverable `lean`; output fences adapt to embedded backticks; schemas add `oneOf` for `lean_audit` (`file` xor `source`), `maxLength` 500 on `lean_bin`/`lake_bin`, and a conditional `project_root` requirement for Lake modes.
+
+### Changed
+- `plugin.json` version 1.4.0; server version 1.4.0; descriptions and default prompts updated.
+- `about` text now notes Lean tools and that `lean_audit` reads only the passed `.lean` file or source while `lean_check` runs local lean/lake (which may read project files and write build artifacts); Lean/Lake are never installed.
+- `references/request-phrasing.md`: evidence labels and self-check include `[LEAN-VERIFIED]`.
+
 ## 1.3.0 — 2026-12-30
 
 ### Added
