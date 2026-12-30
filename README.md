@@ -1,5 +1,7 @@
 # CryptoMath — Cryptography Mathematics Research Plugin for Codex
 
+<img src="plugins/cryptomath/assets/cryptomath.svg" alt="CryptoMath" width="88" height="88">
+
 English | [简体中文](#简体中文)
 
 > A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.4.1.**
@@ -26,7 +28,7 @@ English | [简体中文](#简体中文)
 
 ## Repository layout
 
-```
+```text
 cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # local marketplace: cryptomath-local
 ├─ .github/workflows/tests.yml               # CI: unit + MCP protocol tests
@@ -119,6 +121,9 @@ The math tools are local and deterministic and use no network; they write no fil
 
 ### Example tool calls
 
+<details>
+<summary>Show JSON examples</summary>
+
 ```json
 {"name":"formalize_request","arguments":{"request":"Prove this protocol reduction and the game-hop bound","context":"My own toy protocol model; pure-mathematics analysis only","area":"auto","goal":"prove","handoff":true}}
 ```
@@ -142,6 +147,8 @@ The math tools are local and deterministic and use no network; they write no fil
 ```json
 {"name":"lean_check","arguments":{"file":"plugins/cryptomath/skills/crypto-math-research/references/CodecRoundTrip.lean","mode":"lean","timeout_sec":30}}
 ```
+
+</details>
 
 ## Lean 4 proof checking, deepened
 
@@ -238,7 +245,7 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 <a id="简体中文"></a>
 
-## CryptoMath — Codex 密码学数学研究插件
+# CryptoMath — Codex 密码学数学研究插件
 
 [English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
 
@@ -266,7 +273,7 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 ## 目录结构
 
-```
+```text
 cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # 本地插件市场：cryptomath-local
 ├─ .github/workflows/tests.yml               # CI：单元 + MCP 协议测试
@@ -359,6 +366,9 @@ codex plugin marketplace remove cryptomath-local   # 可选
 
 ### 调用示例
 
+<details>
+<summary>展开 JSON 示例</summary>
+
 ```json
 {"name":"formalize_request","arguments":{"request":"证明这个协议归约以及 game-hop 界","context":"自设计玩具协议模型；仅限纯数学分析","area":"auto","goal":"prove","handoff":true}}
 ```
@@ -382,6 +392,8 @@ codex plugin marketplace remove cryptomath-local   # 可选
 ```json
 {"name":"lean_check","arguments":{"file":"plugins/cryptomath/skills/crypto-math-research/references/CodecRoundTrip.lean","mode":"lean","timeout_sec":30}}
 ```
+
+</details>
 
 ## Lean 4 证明检查的深度集成
 
