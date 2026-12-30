@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Unit and MCP-protocol tests for the CryptoMath server.
+
+Run:  python tests/test_cryptomath_mcp.py -v
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.abspath(os.path.join(HERE, "..", "plugins", "cryptomath"))
+SERVER = os.environ.get("CRYPTOMATH_SERVER") or os.path.join(PLUGIN, "server", "cryptomath_mcp.py")
+
+_spec = importlib.util.spec_from_file_location("cryptomath_mcp", SERVER)
+cm = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(cm)
+
+AES_SBOX = [int(v, 16) for v in """
+63 7c 77 7b f2 6b 6f c5 30 01 67 2b fe d7 ab 76
+ca 82 c9 7d fa 59 47 f0 ad d4 a2 af 9c a4 72 c0
+b7 fd 93 26 36 3f f7 cc 34 a5 e5 f1 71 d8 31 15
+04 c7 23 c3 18 96 05 9a 07 12 80 e2 eb 27 b2 75
+09 83 2c 1a 1b 6e 5a a0 52 3b d6 b3 29 e3 2f 84
+53 d1 00 ed 20 fc b1 5b 6a cb be 39 4a 4c 58 cf
+d0 ef aa fb 43 4d 33 85 45 f9 02 7f 50 3c 9f a8
+51 a3 40 8f 92 9d 38 f5 bc b6 da 21 10 ff f3 d2
+cd 0c 13 ec 5f 97 44 17 c4 a7 7e 3d 64 5d 19 73
+60 81 4f dc 22 2a 90 88 46 ee b8 14 de 5e 0b db
+e0 32 3a 0a 49 06 24 5c c2 d3 ac 62 91 95 e4 79
+e7 c8 37 6d 8d d5 4e a9 6c 56 f4 ea 65 7a ae 08
+ba 78 25 2e 1c a6 b4 c6 e8 dd 74 1f 4b bd 8b 8a
+70 3e b5 66 48 03 f6 0e 61 35 57 b9 86 c1 1d 9e
+e1 f8 98 11 69 d9 8e 94 9b 1e 87 e9 ce 55 28 df
+8c a1 89 0d bf e6 42 68 41 99 2d 0f b0 54 bb 16
+""".split()]
+PRESENT_SBOX = [int(c, 16) for c in "C56B90AD3EF84712"]
+
+
+class ToolUnitTests(unittest.TestCase):
+    def test_sbox_aes_known_metrics(self):
+        text = cm.tool_sbox_analysis({"sbox": AES_SBOX, "name": "AES"})
+        self.assertIn("bijective: yes", text)
+        self.assertIn("differential uniformity δ = 4", text)
+        self.assertIn("linearity = 32", text)
+        self.assertIn("nonlinearity = 112", text)
+        self.assertIn("algebraic degree (coordinate functions) = 7", text)
+        self.assertIn("algebraic degree of the inverse = 7", text)
+        self.assertIn("fixed points: 0", text)
+
+    def test_sbox_present_known_metrics(self):
+        text = cm.tool_sbox_analysis({"sbox": PRESENT_SBOX, "name": "PRESENT"})
+        self.assertIn("bijective: yes", text)
+        self.assertIn("differential uniformity δ = 4", text)
+        self.assertIn("linearity = 8", text)
+        self.assertIn("nonlinearity = 4", text)
+        self.assertIn("algebraic degree (coordinate functions) = 3", text)
+
+    def test_sbox_rejects_bad_shape(self):
+        with self.assertRaises(cm.ToolError):
+            cm.tool_sbox_analysis({"sbox": [0, 1, 2]})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_sbox_analysis({"sbox": [0, 1, 2, 4]})
+
+    def test_boolean_and_is_bent(self):
+        text = cm.tool_boolean_analysis({"truth_table": [0, 0, 0, 1]})
+        self.assertIn("weight (number of ones): 1", text)
+        self.assertIn("algebraic degree: 2", text)
+        self.assertIn("nonlinearity = 1", text)
+        self.assertIn("bent: yes", text)
+        self.assertIn("ANF: x0*x1", text)
+
+    def test_boolean_x0(self):
+        text = cm.tool_boolean_analysis({"truth_table": [0, 1, 0, 1]})
+        self.assertIn("balanced: yes", text)
+        self.assertIn("nonlinearity = 0", text)
+        self.assertIn("correlation immunity order: 0", text)
+        self.assertIn("bent: no", text)
+
+    def test_boolean_xor_is_ci_1(self):
+        text = cm.tool_boolean_analysis({"truth_table": [0, 1, 1, 0]})
+        self.assertIn("balanced: yes", text)
+        self.assertIn("correlation immunity order: 1", text)
+        self.assertIn("resiliency order: 1", text)
+
+    def test_boolean_constant(self):
+        text = cm.tool_boolean_analysis({"truth_table": [1, 1, 1, 1]})
+        self.assertIn("ANF: 1", text)
+        self.assertIn("algebraic degree: 0", text)
+        self.assertIn("correlation immunity order: 2", text)
+
+    def test_gf2_poly_mul(self):
+        text = cm.tool_gf2_poly({"operation": "mul", "a": "x^3+x+1", "b": "x+1"})
+        self.assertIn("a * b = x^4 + x^3 + x^2 + 1", text)
+
+    def test_gf2_poly_gcd_and_divmod(self):
+        text = cm.tool_gf2_poly({"operation": "gcd", "a": "x^3+x+1", "b": "x^2+x+1"})
+        self.assertIn("gcd(a, b) = 1", text)
+        text = cm.tool_gf2_poly({"operation": "divmod", "a": "x^3+x+1", "b": "x+1"})
+        self.assertIn("quotient  = x^2 + x", text)
+        self.assertIn("remainder = 1", text)
+
+    def test_gf2_poly_inverse_aes_field(self):
+        text = cm.tool_gf2_poly({"operation": "inv", "a": 0x53, "modulus": "x^8+x^4+x^3+x+1"})
+        self.assertIn("0xca", text)
+        self.assertIn("check a * inv mod m = 1", text)
+
+    def test_gf2_poly_powmod(self):
+        # x^8 = x^4 + x^3 + x + 1 mod the AES polynomial (0x11b).
+        text = cm.tool_gf2_poly({"operation": "powmod", "a": "x", "exponent": 8, "modulus": "x^8+x^4+x^3+x+1"})
+        self.assertIn("a^e mod m = x^4 + x^3 + x + 1", text)
+
+    def test_modular_powmod(self):
+        text = cm.tool_modular_arithmetic({"operation": "powmod", "a": 2, "exponent": 10, "modulus": 1000})
+        self.assertIn("a^e mod m = 24", text)
+
+    def test_modular_egcd(self):
+        text = cm.tool_modular_arithmetic({"operation": "egcd", "a": 240, "b": 46})
+        self.assertIn("g = gcd(a, b) = 2", text)
+        self.assertIn("check: 2", text)
+
+    def test_modular_invmod(self):
+        text = cm.tool_modular_arithmetic({"operation": "invmod", "a": 3, "modulus": 11})
+        self.assertIn("a^(-1) mod m = 4", text)
+        text = cm.tool_modular_arithmetic({"operation": "invmod", "a": 6, "modulus": 9})
+        self.assertIn("not invertible", text)
+
+    def test_modular_crt_noncoprime(self):
+        text = cm.tool_modular_arithmetic({"operation": "crt", "residues": [1, 3], "moduli": [4, 6]})
+        self.assertIn("solution: x = 9 (mod 12)", text)
+        text = cm.tool_modular_arithmetic({"operation": "crt", "residues": [0, 1], "moduli": [2, 4]})
+        self.assertIn("no solution", text)
+
+    def test_modular_factor_order(self):
+        text = cm.tool_modular_arithmetic({"operation": "factor", "a": 360})
+        self.assertIn("factorization: 2^3 * 3^2 * 5", text)
+        self.assertIn("number of divisors: 24", text)
+        text = cm.tool_modular_arithmetic({"operation": "order", "a": 2, "modulus": 11})
+        self.assertIn("multiplicative order of a mod m = 10", text)
+
+    def test_modular_symbols(self):
+        text = cm.tool_modular_arithmetic({"operation": "legendre", "a": 2, "modulus": 7})
+        self.assertIn("Legendre symbol (a / p) = 1", text)
+        text = cm.tool_modular_arithmetic({"operation": "legendre", "a": 3, "modulus": 7})
+        self.assertIn("Legendre symbol (a / p) = -1", text)
+        text = cm.tool_modular_arithmetic({"operation": "jacobi", "a": 2, "modulus": 15})
+        self.assertIn("Jacobi symbol (a / n) = 1", text)
+
+    def test_modular_primes(self):
+        text = cm.tool_modular_arithmetic({"operation": "is_prime", "a": 561})
+        self.assertIn("probable prime (deterministic Miller-Rabin for n < 2^64): no", text)
+        text = cm.tool_modular_arithmetic({"operation": "is_prime", "a": 2305843009213693951})
+        self.assertIn(": yes", text)
+
+    def test_modular_discrete_log(self):
+        text = cm.tool_modular_arithmetic({"operation": "discrete_log", "a": 2, "b": 3, "modulus": 11})
+        self.assertIn("discrete log: x = 8", text)
+        text = cm.tool_modular_arithmetic({"operation": "discrete_log", "a": 2, "b": 3, "modulus": 11, "bound": 8})
+        self.assertIn("no solution", text)
+
+    def test_linear_rank_det_inverse(self):
+        text = cm.tool_gf_linear_algebra({"operation": "rank", "matrix": [[1, 2], [3, 4]], "modulus": 5})
+        self.assertIn("rank = 2", text)
+        text = cm.tool_gf_linear_algebra({"operation": "det", "matrix": [[1, 2], [3, 4]], "modulus": 5})
+        self.assertIn("det(A) mod 5 = 3", text)
+        text = cm.tool_gf_linear_algebra({"operation": "inverse", "matrix": [[1, 2], [3, 4]], "modulus": 5})
+        self.assertIn("check A * inverse = I: yes", text)
+
+    def test_linear_kernel_solve(self):
+        text = cm.tool_gf_linear_algebra({"operation": "kernel", "matrix": [[1, 1, 0], [0, 1, 1]], "modulus": 2})
+        self.assertIn("nullspace dimension = 1", text)
+        self.assertIn("[1, 1, 1]", text)
+        text = cm.tool_gf_linear_algebra({"operation": "solve", "matrix": [[2, 1], [1, 1]], "rhs": [3, 2], "modulus": 5})
+        self.assertIn("a particular solution: x = [1, 1]", text)
+        text = cm.tool_gf_linear_algebra({"operation": "solve", "matrix": [[1, 1], [2, 2]], "rhs": [1, 0], "modulus": 5})
+        self.assertIn("no solution", text)
+
+    def test_lattice_lll_preserves_determinant(self):
+        text = cm.tool_lattice_lll({"basis": [[201, 37], [1648, 297]]})
+        self.assertIn("|det(input)| = 1279; |det(reduced)| = 1279", text)
+        self.assertIn("# LLL-reduced basis", text)
+
+    def test_lattice_lll_identity_and_dependent(self):
+        text = cm.tool_lattice_lll({"basis": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]})
+        self.assertIn("[1, 0, 0]", text)
+        with self.assertRaises(cm.ToolError):
+            cm.tool_lattice_lll({"basis": [[1, 2], [2, 4]]})
+
+    def test_research_brief_sections(self):
+        text = cm.tool_research_brief({"question": "Is this 4-bit S-box APN?", "goal": "disprove", "assumptions": ["toy parameters"]})
+        for section in ("# Research brief", "## Step 1", "## Step 2", "## Step 3", "## Deliverables"):
+            self.assertIn(section, text)
+        self.assertIn("toy parameters", text)
+
+    def test_about_lists_all_tools(self):
+        text = cm.tool_about({})
+        for name in ("research_brief", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
+            self.assertIn(name, text)
+
+
+class McpProtocolTests(unittest.TestCase):
+    def test_stdio_roundtrip(self):
+        proc = subprocess.Popen(
+            [sys.executable, SERVER],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8",
+        )
+        try:
+            def rpc(obj):
+                proc.stdin.write(json.dumps(obj) + "\n")
+                proc.stdin.flush()
+                line = proc.stdout.readline()
+                if not line:
+                    raise AssertionError("server closed stdout: %s" % proc.stderr.read())
+                return json.loads(line)
+
+            init = rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": {"name": "cryptomath-test", "version": "1.0"}}})
+            self.assertEqual(init["result"]["serverInfo"]["name"], "cryptomath")
+            self.assertIn("tools", init["result"]["capabilities"])
+            proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+            proc.stdin.flush()
+            listing = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+            names = [t["name"] for t in listing["result"]["tools"]]
+            self.assertEqual(len(names), 8)
+            self.assertIn("sbox_analysis", names)
+            call = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+                "name": "sbox_analysis", "arguments": {"sbox": PRESENT_SBOX}}})
+            self.assertFalse(call["result"]["isError"])
+            self.assertIn("differential uniformity δ = 4", call["result"]["content"][0]["text"])
+            bad = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
+                "name": "sbox_analysis", "arguments": {"sbox": [1, 2, 3]}}})
+            self.assertTrue(bad["result"]["isError"])
+            unknown = rpc({"jsonrpc": "2.0", "id": 5, "method": "nope"})
+            self.assertEqual(unknown["error"]["code"], -32601)
+        finally:
+            proc.stdin.close()
+            proc.wait(timeout=10)
+            proc.stdout.close()
+            proc.stderr.close()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

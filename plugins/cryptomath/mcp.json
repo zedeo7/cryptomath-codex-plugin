@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "cryptomath": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${PLUGIN_ROOT}/server/cryptomath_mcp.py"],
+      "tool_timeout_sec": 60
+    }
+  }
+}

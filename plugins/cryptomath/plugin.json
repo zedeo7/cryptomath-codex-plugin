@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cryptomath",
+  "version": "1.0.0",
+  "description": "Cryptography mathematics research copilot: formalization, exact toy-model experiments, and rigorous theory writing.",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "CryptoMath 密码学数学研究台",
+        "logo": "./assets/cryptomath.svg",
+        "shortDescription": "把密码学问题当作严格数学来做：形式化、证明、可复现的玩具实验。",
+        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: formal research briefs, S-box DDT/LAT/ANF metrics, Boolean-function algebra, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
+        "developerName": "CryptoMath",
+        "category": "Productivity",
+        "defaultPrompt": [
+          "用 CryptoMath 把这个问题变成严格的研究计划，并和我一起推导。",
+          "分析这个 S 盒的差分均匀性、线性偏差和代数次数，并解释这些指标能说明什么、不能说明什么。",
+          "为这个小参数模型设计可复现实验，区分已证明的结论和实验证据。"
+        ]
+      }
+    }
+  }
+}
