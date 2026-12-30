@@ -3,7 +3,8 @@
 """CryptoMath MCP server (stdio, dependency-free).
 
 Exact, small-scale mathematical tools for cryptography research:
-  research_brief, sbox_analysis, boolean_analysis, gf2_poly,
+  research_brief, formalize_request, decompose_problem, sat_solve,
+  boolean_poly_solve, sbox_analysis, boolean_analysis, gf2_poly,
   modular_arithmetic, gf_linear_algebra, lattice_lll, about.
 
 All computation is local and deterministic. Parameter limits are explicit
@@ -23,9 +24,10 @@ _SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SERVER_DIR not in sys.path:
     sys.path.insert(0, _SERVER_DIR)
 import decompose_data  # noqa: E402  (local module next to this file)
+import formalize_data  # noqa: E402  (local module next to this file)
 
 SERVER_NAME = "cryptomath"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.3.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 MAX_GF2_BITS = 1024
@@ -1155,6 +1157,13 @@ def tool_decompose_problem(args: Dict[str, Any]) -> str:
         raise ToolError(str(exc))
 
 
+def tool_formalize_request(args: Dict[str, Any]) -> str:
+    try:
+        return formalize_data.build_request_card(args)
+    except ValueError as exc:
+        raise ToolError(str(exc))
+
+
 # ---------------------------------------------------------------------------
 # SAT solver (DPLL with unit propagation, bitset-based, exact up to a node limit)
 # ---------------------------------------------------------------------------
@@ -1453,7 +1462,8 @@ def tool_about(args: Dict[str, Any]) -> str:
         "",
         "Tools (all local, deterministic, dependency-free Python):",
         "- research_brief: structure a cryptography question into a formal research plan.",
-        "- decompose_problem: split a question into 2-8 self-contained pure-math subproblems selected from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general), with a lifting plan and optional handoff prompts.",
+        "- formalize_request: turn a natural-language request into a Research Request Card (restatement, object/context, missing information, operational-signal check, 3 faithful math reformulations, optional pure-math handoff prompt; withholds the handoff when operational signals are detected).",
+        "- decompose_problem: split a question into 2-8 self-contained pure-math subproblems selected from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general), with a lifting plan and optional handoff prompts carrying a Scope header.",
         "- sat_solve: exact DPLL SAT solver for CNF with unit propagation (<= 64 variables, <= 4096 clauses, explicit node limit).",
         "- boolean_poly_solve: exact solution counting for Boolean polynomial systems in ANF over GF(2) (<= 16 variables), with linear row reduction of equations.",
         "- sbox_analysis: bijectivity, cycle structure, DDT, LAT, differential uniformity, linearity, nonlinearity, algebraic degree (n <= 8 bits).",
@@ -1559,8 +1569,19 @@ TOOL_SPECS = [
         }, ["basis"]),
     },
     {
+        "name": "formalize_request",
+        "description": "Turn a natural-language cryptography/math request into a Research Request Card: restatement (area + inferred goal), object and user-provided context, possible missing information, a keyword-level operational-signal check, and 3 faithful mathematical reformulations. If operational/real-target wording is detected, it flags the wording, gives no operational steps, and withholds the handoff prompt. It never advises hiding intent. When allowed, the handoff prompt is a self-contained pure-mathematics problem with a scope line.",
+        "inputSchema": _schema({
+            "request": {"type": "string", "maxLength": 6000, "description": "The user's natural-language request (max 6000 characters)."},
+            "context": {"type": "string", "maxLength": 1000, "description": "Optional truthful research context (own design / public algorithm / toy model etc.; max 1000 characters)."},
+            "area": {"type": "string", "enum": ["auto", "symmetric", "algebra", "hash_mac", "public_key", "protocol", "side_channel", "general"], "description": "Template area; 'auto' detects it from keywords."},
+            "goal": {"type": "string", "enum": ["auto", "formalize", "prove", "disprove", "compute", "construct", "bound", "explore"], "description": "Requested output type; 'auto' infers it from the request (experiment wording maps to explore)."},
+            "handoff": {"type": "boolean", "default": True, "description": "If true and no operational signals are detected, append a self-contained pure-math handoff prompt."},
+        }, ["request"]),
+    },
+    {
         "name": "decompose_problem",
-        "description": "Split a cryptography research question into 2-8 self-contained pure-mathematics subproblems chosen from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested cryptomath tools; the output also includes a lifting plan back to the original question and optional self-contained handoff prompts for another mathematical solver. Use when a question is stuck, broad, or needs to be recast as precise math.",
+        "description": "Split a cryptography research question into 2-8 self-contained pure-mathematics subproblems chosen from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested cryptomath tools; the output also includes a lifting plan back to the original question and optional self-contained handoff prompts for another mathematical solver. Every handoff card carries a Scope header; pass `scope` to add your research boundary verbatim. Use when a question is stuck, broad, or needs to be recast as precise math.",
         "inputSchema": _schema({
             "question": {"type": "string", "description": "The research question or stuck subproblem (max 6000 characters)."},
             "area": {"type": "string", "enum": ["auto", "symmetric", "algebra", "hash_mac", "public_key", "protocol", "side_channel", "general"], "description": "Template area; 'auto' detects it from keywords."},
@@ -1569,6 +1590,7 @@ TOOL_SPECS = [
             "parameters": {"type": "object", "description": "Named parameter values, copied into the handoff cards."},
             "max_subproblems": {"type": "integer", "minimum": 2, "maximum": 8, "default": 5},
             "handoff": {"type": "boolean", "default": True, "description": "If true, append self-contained pure-math handoff prompts."},
+            "scope": {"type": "string", "maxLength": 500, "description": "Optional single-line scope/boundary statement (e.g. own toy construction, pure math only; no newlines or triple backticks). Copied verbatim into the header and every handoff card. Default: pure-mathematics / theoretical analysis only."},
         }, ["question"]),
     },
     {
@@ -1588,7 +1610,8 @@ TOOL_SPECS = [
             "variables": {"type": "array", "items": {"type": "string"}, "description": "Optional ordered variable names; inferred from the equations if omitted."},
             "max_solutions": {"type": "integer", "minimum": 1, "maximum": 256, "default": 8},
         }, ["equations"]),
-    },    {
+    },
+    {
         "name": "about",
         "description": "List the CryptoMath tools, their mathematical scope, and parameter limits.",
         "inputSchema": _schema({}),
@@ -1597,6 +1620,7 @@ TOOL_SPECS = [
 
 TOOLS = {
     "research_brief": tool_research_brief,
+    "formalize_request": tool_formalize_request,
     "decompose_problem": tool_decompose_problem,
     "sat_solve": tool_sat_solve,
     "boolean_poly_solve": tool_boolean_poly_solve,

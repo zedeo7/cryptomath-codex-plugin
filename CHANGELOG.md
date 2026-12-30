@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 — 2026-12-30
+
+### Added
+- `formalize_request` MCP tool: turns a natural-language request into a Research Request Card with restatement (area + inferred goal), user context, missing-information checks, a keyword-level operational-signal check, and three faithful mathematical reformulations. When real-target/credential/deploy-attack wording is detected it flags the wording, produces no operational steps, and withholds the handoff prompt; it never advises hiding intent.
+- `decompose_problem`: optional `scope` argument (≤ 500 chars, copied verbatim) and a Scope header in the output and every handoff card (default: pure-mathematics / theoretical analysis only; no real-system, credential, or deployment operations requested).
+- `references/request-phrasing.md`: how to phrase legitimate cryptography-math requests to reduce false refusals, with before/after examples, refusal triage checklist, Codex/ChatGPT/API context tips, and an honest research-context template.
+- Skill section "先澄清请求与表述（降低误拒）", `formalize_request` tool row and example, `scope` documented for `decompose_problem`.
+- README (bilingual): feature highlights, tools table, request-card examples, and a section on getting past over-refusal legitimately (not a jailbreak; never hides intent).
+- Tests: new coverage for `formalize_request` (card sections, missing info, operational-signal withholding, validation), scope headers, about list, and MCP tools/list (12 tools).
+- Review hardening: ASCII goal keywords match on word boundaries (so "improve" no longer matches "prove" and "account" no longer matches "count"), and the bare single-character 界 is no longer a "bound" keyword (use 上界/下界; avoids 世界 false positives); `scope` rejects newlines, Unicode line separators and triple backticks and is limited to 500 raw characters; `formalize_request` schemas declare `maxLength` 6000/1000; signal-branch caveat and conditional usage notes; docs wording harmonized (five-part template; handoff generated when no operational signals are detected). 45 tests total.
+
+### Changed
+- `plugin.json` version 1.3.0; server version 1.3.0; descriptions and default prompts updated.
+- README version references and repository layout updated (server/formalize_data.py, request-phrasing.md).
+
 ## 1.2.0 — 2026-12-30
 
 ### Added (merged from the `skill/bilingual-math-formalization` branch)

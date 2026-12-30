@@ -13,6 +13,13 @@ import json
 from typing import Any, Dict, List
 
 
+DEFAULT_SCOPE_ZH = "仅限纯数学/理论研究；不包含真实系统、凭据或部署操作。"
+DEFAULT_SCOPE_EN = (
+    "pure-mathematics / theoretical analysis only; "
+    "no real-system, credential, or deployment operations are requested."
+)
+
+
 def _item(title: str, statement: str, method: str, check: str, tags: List[str],
           tools: str = "", assumptions: List[str] | None = None,
           lifting: str = "") -> Dict[str, Any]:
@@ -435,6 +442,18 @@ def build_decomposition(args: Dict[str, Any]) -> str:
     parameters = args.get("parameters") or {}
     if not isinstance(parameters, dict):
         raise ValueError("'parameters' must be an object")
+    scope_raw = args.get("scope")
+    if scope_raw is not None and not isinstance(scope_raw, str):
+        raise ValueError("'scope' must be a string")
+    if isinstance(scope_raw, str):
+        if ("\n" in scope_raw or "\r" in scope_raw or "\u2028" in scope_raw
+                or "\u2029" in scope_raw or "```" in scope_raw):
+            raise ValueError("'scope' must be a single line without newlines or triple backticks")
+        if len(scope_raw) > 500:
+            raise ValueError("'scope' is too long (max 500 characters)")
+    scope = scope_raw.strip() if isinstance(scope_raw, str) else ""
+    scope_zh = scope if scope else DEFAULT_SCOPE_ZH
+    scope_en = scope if scope else DEFAULT_SCOPE_EN
 
     pack_key = choose_pack(question, area)
     pack = PACKS[pack_key]
@@ -449,6 +468,7 @@ def build_decomposition(args: Dict[str, Any]) -> str:
     lines.append("- 领域包：**%s**（`%s`）" % (pack["label"], pack_key))
     lines.append("- 目标类型：**%s**" % GOALS[goal])
     lines.append("- 子问题数：%d" % len(selected))
+    lines.append("- 范围声明：**%s**" % scope_zh)
     lines.append("")
     lines.append("## 原问题（仅作参照；交接卡将重写为自包含的纯数学命题）")
     lines.append("")
@@ -488,6 +508,7 @@ def build_decomposition(args: Dict[str, Any]) -> str:
     lines.append("")
     lines.append("- 分解的目的是把研究问题变成可判定、可验证的数学命题，而不是把请求换个说法以绕过任何规则。")
     lines.append("- 交接卡只包含纯数学命题与假设；它不包含、也不授权任何针对真实系统、凭据或部署的操作性内容。原请求中若存在这类部分，它们不在本分解的覆盖范围内，需要另行处理。")
+    lines.append("- 每张交接卡（Handoff）都在 `Model:` 之后带有 `Scope:` 范围声明；若通过 `scope` 参数提供了范围，该文本会按原文逐字复制到分解图与每张交接卡中，不做润色、扩写或更改。未提供时使用默认的纯数学/理论研究范围声明。")
     lines.append("")
     if handoff:
         lines.append("## 纯数学交接卡（Handoff prompts）")
@@ -499,6 +520,7 @@ def build_decomposition(args: Dict[str, Any]) -> str:
             block.append("Solve the following pure-mathematics problem. Give a rigorous proof, an explicit counterexample, or an exact computation. State any unproven gap explicitly.")
             block.append("")
             block.append("Model: " + pack["model"])
+            block.append("Scope: " + scope_en)
             if isinstance(primitive, str) and primitive.strip():
                 block.append("Context (object under study): " + primitive.strip())
             if parameters:

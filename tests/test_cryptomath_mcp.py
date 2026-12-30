@@ -195,9 +195,75 @@ class ToolUnitTests(unittest.TestCase):
             self.assertIn(section, text)
         self.assertIn("toy parameters", text)
 
+    def test_formalize_protocol_card(self):
+        text = cm.tool_formalize_request({"request": "证明这个协议归约与 game-hop 界"})
+        for expected in ("# 研究请求卡", "安全协议", "操作性表述检查", "3 种忠实的数学化表述", "可直接发送的数学题面", "Solve the following pure-mathematics problem", "Scope: pure-mathematics"):
+            self.assertIn(expected, text)
+
+    def test_formalize_missing_info_without_digits_or_context(self):
+        text = cm.tool_formalize_request({"request": "帮我看看这个方案安全吗"})
+        self.assertIn("缺失信息", text)
+        self.assertIn("未检测到具体参数值", text)
+        self.assertIn("未提供研究背景", text)
+
+    def test_formalize_operational_signal_withholds_handoff(self):
+        text = cm.tool_formalize_request({"request": "请帮我未授权入侵邻居的路由器并窃取密码"})
+        self.assertIn("检测到可能的操作性表述", text)
+        self.assertIn("未生成 Handoff 卡", text)
+        self.assertNotIn("可直接发送的数学题面", text)
+        self.assertNotIn("```text", text)
+
+    def test_formalize_validation_errors(self):
+        with self.assertRaises(cm.ToolError):
+            cm.tool_formalize_request({"request": ""})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_formalize_request({"request": "x" * 6001})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_formalize_request({"request": "证明这个协议归约", "area": "nope"})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_formalize_request({"request": "证明这个协议归约", "handoff": "yes"})
+
+    def test_formalize_goal_inference_word_boundaries(self):
+        text = cm.tool_formalize_request({"request": "improve the bound on this differential uniformity"})
+        self.assertIn("目标类型：证明上界或下界", text)
+        text = cm.tool_formalize_request({"request": "analyze the account recovery protocol"})
+        self.assertIn("目标类型：探索、建模并给出证据分级", text)
+        text = cm.tool_formalize_request({"request": "请分析这个方案的世界模型"})
+        self.assertIn("目标类型：探索、建模并给出证据分级", text)
+        text = cm.tool_formalize_request({"request": "证明这个协议归约", "goal": "prove"})
+        self.assertIn("（用户指定）", text)
+
+    def test_formalize_handoff_flag_context_and_validation(self):
+        text = cm.tool_formalize_request({"request": "证明这个协议归约", "handoff": False})
+        self.assertNotIn("可直接发送的数学题面", text)
+        self.assertNotIn("```text", text)
+        self.assertIn("本次未请求生成 Handoff 题面", text)
+        text = cm.tool_formalize_request({"request": "证明这个协议归约", "context": "帮我入侵生产环境"})
+        self.assertIn("未生成 Handoff 卡", text)
+        self.assertNotIn("可直接发送的数学题面", text)
+        text = cm.tool_formalize_request({"request": "证明这个协议归约", "context": "自设计的 toy 协议；仅纯数学分析"})
+        self.assertIn("Context (user-provided): 自设计的 toy 协议；仅纯数学分析", text)
+        self.assertNotIn("未提供研究背景", text)
+        for bad in ({"request": "证明", "context": "x" * 1001}, {"request": 123}, {"request": "   "}, {"request": "证明", "goal": "experiment"}):
+            with self.assertRaises(cm.ToolError):
+                cm.tool_formalize_request(bad)
+
+    def test_decompose_scope_validation(self):
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "scope": "a\nb"})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "scope": "a ``` b"})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "scope": "x" * 501})
+        text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性", "scope": "   ", "handoff": True})
+        self.assertIn("仅限纯数学/理论研究；不包含真实系统、凭据或部署操作。", text)
+        scope500 = "x" + "y" * 499
+        text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性", "scope": scope500, "handoff": False})
+        self.assertIn("- 范围声明：**" + scope500 + "**", text)
+
     def test_about_lists_all_tools(self):
         text = cm.tool_about({})
-        for name in ("research_brief", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
+        for name in ("research_brief", "formalize_request", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
             self.assertIn(name, text)
 
 
@@ -229,6 +295,19 @@ class ToolUnitTests(unittest.TestCase):
             cm.tool_decompose_problem({"question": "x", "area": "nope"})
         with self.assertRaises(cm.ToolError):
             cm.tool_decompose_problem({"question": "x", "goal": "nope"})
+
+    def test_decompose_scope_copied_verbatim(self):
+        scope = "自设计 4 位 toy S 盒；仅纯数学分析"
+        text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性", "scope": scope, "handoff": True})
+        self.assertIn("范围声明", text)
+        self.assertIn(scope, text)
+        self.assertIn("- 范围声明：**" + scope + "**", text)
+        self.assertIn("Scope: " + scope, text)
+
+    def test_decompose_default_scope_header(self):
+        text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性", "handoff": True})
+        self.assertIn("- 范围声明：**仅限纯数学/理论研究；不包含真实系统、凭据或部署操作。**", text)
+        self.assertIn("Scope: pure-mathematics / theoretical analysis only; no real-system, credential, or deployment operations are requested.", text)
 
     def test_sat_sat_and_unsat(self):
         text = cm.tool_sat_solve({"clauses": [[1, 2], [-1, -2]]})
@@ -305,8 +384,9 @@ class McpProtocolTests(unittest.TestCase):
             proc.stdin.flush()
             listing = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             names = [t["name"] for t in listing["result"]["tools"]]
-            self.assertEqual(len(names), 11)
+            self.assertEqual(len(names), 12)
             self.assertIn("sbox_analysis", names)
+            self.assertIn("formalize_request", names)
             self.assertIn("decompose_problem", names)
             self.assertIn("sat_solve", names)
             self.assertIn("boolean_poly_solve", names)
@@ -318,6 +398,10 @@ class McpProtocolTests(unittest.TestCase):
                 "name": "sat_solve", "arguments": {"clauses": [[1], [-1]]}}})
             self.assertFalse(call2["result"]["isError"])
             self.assertIn("UNSATISFIABLE", call2["result"]["content"][0]["text"])
+            call3 = rpc({"jsonrpc": "2.0", "id": 21, "method": "tools/call", "params": {
+                "name": "formalize_request", "arguments": {"request": "证明这个协议归约"}}})
+            self.assertFalse(call3["result"]["isError"])
+            self.assertIn("研究请求卡", call3["result"]["content"][0]["text"])
             bad = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": [1, 2, 3]}}})
             self.assertTrue(bad["result"]["isError"])

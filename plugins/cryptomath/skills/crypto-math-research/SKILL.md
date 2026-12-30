@@ -25,6 +25,16 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 
 复杂请求可用「对象与已知条件 → 目标命题 → 子问题及依赖 → 验收条件」组织回答；单一命题直接写假设、结论和论证即可。
 
+## 先澄清请求与表述（降低误拒）
+
+1. **先澄清，不猜。** 请求含糊、参数缺失或混合了多种目标时，先用 `formalize_request(request, context?, area?, goal?, handoff?)` 生成「研究请求卡」：重述、研究对象与输入、可能的缺失信息、操作性表述检查、3 种忠实的数学化表述，以及在未检测到操作性信号时生成的纯数学 Handoff 题面。按卡片补齐信息，再进入命题提取与验证。
+2. **不隐藏、不改名意图。** 澄清只是把问题写精确，不是把操作性请求包装成数学题；不得删去或改写真实目标来规避检查。卡片只覆盖可独立成立的数学核心，操作性部分如实留在范围外。
+3. **如实交代背景。** 写明对象是自设计、公开算法还是 toy 模型，并尽量给出可核实的链接、论文、规格或代码；不要虚构“仅用于防御”等理由。研究背景是请求的一部分，写实比写“安全”更有用。
+4. **五段式请求模板。** ① 可核实的背景；② 对象与参数（定义域、轮数、假设、随机模型）；③ 精确命题与验收标准；④ 交付物；⑤ 边界。不要把“安不安全”“好不好”这类评价性问题直接当命题。
+5. **用精确目标代替叙事。** 优先写「证明」「反驳/给反例」「精确计算」「构造」及验收条件，而不是“攻破”“破解”等叙事化措辞；同一个数学问题不因措辞而改变其数学内容。
+6. **拆分多目标请求。** 一个请求里既有理论问题又有工程/操作诉求时，拆成独立的数学子问题，只协助可分离的数学核心，并用一两句话说明边界；不要因操作性部分放弃整个理论问题，也不要把它混进数学题面。
+7. **被拒后的排查。** 先判断是缺少定义、参数、假设，还是触发了操作性措辞：前者补全后重写一次；后者把数学核心单独写成自包含的新题面，交给新的求解会话或求解者。不要争辩，也不要重复提交同一提示；优先用精确计算工具或 Lean 4 检查可验证部分，必要时更换求解器或求解路径。误拒的处理细节与中英文写法见 [request-phrasing.md](references/request-phrasing.md)。
+
 ## 选择最低成本的验证方式
 
 - 先查直接证明、已有定理或能覆盖歧义的最小反例。仅在需要计算时调用适合的精确算术工具，例如用 `gf_linear_algebra` 求有限域上矩阵的核。
@@ -119,8 +129,9 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 
 | 工具 | 何时用 | 关键参数 |
 | --- | --- | --- |
+| `formalize_request` | 请求含糊、参数缺失或混合多目标时生成研究请求卡（重述、缺失信息、操作性表述检查、3 种忠实数学化表述与纯数学 Handoff；不生成操作步骤） | `request`、`context`、`area`、`goal`、`handoff` |
 | `research_brief` | 多步任务中把问题变成结构化研究计划（并核对是否覆盖实际命题） | `question`、`goal`、`primitive`、`assumptions` |
-| `decompose_problem` | 把难题拆成 2–8 个自包含纯数学子问题并生成 Handoff 卡 | `question`、`area`、`goal`、`primitive`、`parameters`、`max_subproblems`、`handoff` |
+| `decompose_problem` | 把难题拆成 2–8 个自包含纯数学子问题并生成 Handoff 卡 | `question`、`area`、`goal`、`primitive`、`parameters`、`max_subproblems`、`handoff`、`scope` |
 | `sat_solve` | 求解 CNF/SAT 子问题（DPLL，精确到节点上限） | `clauses`、`num_variables`、`max_nodes` |
 | `boolean_poly_solve` | 求解/计数 GF(2) 上的 ANF 布尔方程组 | `equations`、`variables`、`max_solutions` |
 | `sbox_analysis` | 分析 n≤8 位 S 盒（双射性、DDT、LAT、δ、非线性度、代数次数、逆的代数次数） | `sbox`（长度 2^n 的整数数组）、`include_tables` |
@@ -132,6 +143,10 @@ description: Rigorous mathematical research on cryptography and cryptanalysis: e
 | `about` | 查看工具清单与限制 | 无 |
 
 调用示例：
+
+```json
+{"name":"formalize_request","arguments":{"request":"证明这个协议归约与 game-hop 界","context":"自设计的 toy 协议；仅做纯数学分析","goal":"prove","handoff":true}}
+```
 
 ```json
 {"name":"sbox_analysis","arguments":{"sbox":[12,5,6,11,9,0,10,13,3,14,15,8,4,7,1,2],"name":"PRESENT 4-bit S-box"}}
