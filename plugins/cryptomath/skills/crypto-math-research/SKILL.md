@@ -1,6 +1,6 @@
 ---
 name: crypto-math-research
-description: Formalize natural-language mathematics and defensive cryptography questions as quantified claims. Use for benign mathematical proofs, defensive security proofs, and functional correctness or interoperability of cryptographic implementations.
+description: Formalize natural-language mathematics and defensive cryptography questions as quantified claims and check proofs in Lean 4. Use for benign mathematical proofs, defensive security proofs, and functional correctness or interoperability of cryptographic implementations.
 ---
 
 # CryptoMath 数学问题形式化
@@ -22,6 +22,17 @@ description: Formalize natural-language mathematics and defensive cryptography q
 - 先查直接证明、已有定理或能覆盖歧义的最小反例。仅在需要计算时调用适合的精确算术工具，例如用 `gf_linear_algebra` 求有限域上矩阵的核。
 - 仅在多步任务需要一份结构化研究计划时使用 `research_brief`。传入已提取的问题、目标、对象和假设，再核对返回计划是否覆盖实际命题。
 - 标明结论的依据。用 `[PROVED]` 表示完整证明，`[COMPUTED]` 表示指定范围内的精确结果，`[EVIDENCE]` 表示部分实验或启发式证据，`[OPEN]` 表示未解决的命题或证明缺口。
+
+## 用 Lean 4 验证形式化证明
+
+用户要求 Lean 代码、机器检查证明或继续已有 Lean 项目时，先完成上面的命题提取，再进入 Lean：
+
+1. **对照自然语言与 Lean 声明。** 先确定类型、量词、参数依赖和显式假设。区分规范与实现。如果调用者只要求形式化命题，交付声明草稿并标明证明状态。
+2. **沿用项目环境。** 有 `lean-toolchain` 和 Lake 配置时，在项目根目录沿用已有版本和导入。用 `lake env lean <file.lean>` 检查单个文件，用 `lake build` 验证受影响的项目目标。无项目依赖的独立文件可用 `lean <file.lean>`。先用相应命令的 `--version` 检查环境。插件不自动安装 Lean 或 Mathlib。
+3. **根据诊断修复证明。** 区分缺少导入、类型错误和未完成的证明目标。查找匹配的现有引理或补齐中间引理。保留原命题的语义，更改定义或前提时说明原因。
+4. **区分编译结果和证明状态。** 完成证明后用 `#print axioms theoremName` 查看依赖。含 `sorryAx` 或未获用户认可的新增公理时，报告证明缺口。只有实际通过 Lean 检查且明确依赖的结果才标为 Lean 已验证。工具链不可用时，交付代码并标为未编译。
+
+双语示例见 [CodecRoundTrip.lean](references/CodecRoundTrip.lean)。它保留“有效输入”限制，把往返性质建模为显式假设，并证明编码在有效输入上是单射。示例只使用 Lean 核心库，可在插件技能目录下运行 `lean references/CodecRoundTrip.lean`。
 
 ## 示例 / Examples
 
