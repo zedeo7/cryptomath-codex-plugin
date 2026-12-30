@@ -287,6 +287,16 @@ class ToolUnitTests(unittest.TestCase):
         self.assertIn("目标类型：证明", text)
         self.assertNotIn("目标类型：反驳", text)
 
+    def test_tool_annotations_reflect_read_only_status(self):
+        by_name = {tool["name"]: tool for tool in cm.TOOL_SPECS}
+        self.assertEqual(len(by_name), 14)
+        for name in ("formalize_request", "decompose_problem", "lean_audit", "about"):
+            self.assertTrue(by_name[name].get("annotations", {}).get("readOnlyHint"), name)
+        self.assertFalse(by_name["lean_check"].get("annotations", {}).get("readOnlyHint"))
+        for spec in cm.TOOL_SPECS:
+            self.assertIn("annotations", spec)
+            self.assertFalse(spec["annotations"].get("destructiveHint"))
+
     def test_about_lists_all_tools(self):
         text = cm.tool_about({})
         for name in ("research_brief", "formalize_request", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll", "lean_audit", "lean_check"):
@@ -625,6 +635,11 @@ class McpProtocolTests(unittest.TestCase):
             self.assertIn("boolean_poly_solve", names)
             self.assertIn("lean_audit", names)
             self.assertIn("lean_check", names)
+            by_name = {tool["name"]: tool for tool in listing["result"]["tools"]}
+            self.assertTrue(by_name["formalize_request"].get("annotations", {}).get("readOnlyHint"))
+            self.assertTrue(by_name["decompose_problem"].get("annotations", {}).get("readOnlyHint"))
+            self.assertTrue(by_name["lean_audit"].get("annotations", {}).get("readOnlyHint"))
+            self.assertFalse(by_name["lean_check"].get("annotations", {}).get("readOnlyHint"))
             call = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": PRESENT_SBOX}}})
             self.assertFalse(call["result"]["isError"])

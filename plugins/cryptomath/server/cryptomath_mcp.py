@@ -1664,6 +1664,18 @@ TOOL_SPECS = [
     },
 ]
 
+_READ_ONLY_TOOL_NAMES = {
+    "research_brief", "formalize_request", "decompose_problem", "sat_solve",
+    "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly",
+    "modular_arithmetic", "gf_linear_algebra", "lattice_lll", "lean_audit", "about",
+}
+for _tool_spec in TOOL_SPECS:
+    _tool_spec["annotations"] = {
+        "readOnlyHint": _tool_spec["name"] in _READ_ONLY_TOOL_NAMES,
+        "destructiveHint": False,
+        "openWorldHint": False,
+    }
+
 TOOLS = {
     "research_brief": tool_research_brief,
     "formalize_request": tool_formalize_request,
