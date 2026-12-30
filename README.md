@@ -2,12 +2,13 @@
 
 English | [简体中文](#简体中文)
 
-> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.1.0.**
+> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.2.0.**
 
 **Scope note.** CryptoMath is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading) and a pure-math decomposition protocol for hard or ill-posed questions, and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own. Decomposition is a faithfulness tool, not a disguise: handoff cards contain only mathematical statements and assumptions, and an operational request does not become permitted merely by being rewritten as mathematics.
 
-## What's new in 1.1.0
+## What's new in 1.2.0
 
+- **Merge of `skill/bilingual-math-formalization`** — adds claim extraction from natural language, "lowest-cost verification" guidance, **Lean 4 proof-checking guidance**, the Lean core example `references/CodecRoundTrip.lean` (encoding is injective on valid messages, derived from an explicit round-trip hypothesis), and bilingual formalization examples in `references/formalization-examples.md`. Lean is not bundled and is not installed by the plugin; run `lean` / `lake` yourself when available.
 - **`decompose_problem`** turns a hard or stuck cryptography question into 2–8 self-contained pure-mathematics subproblems from area templates (symmetric primitives, algebra/SAT, hash/MAC, public-key/lattice, protocol, side-channel theory, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested `cryptomath` tools. The output includes a lifting plan back to the original claim and self-contained **handoff prompts** that can be sent to another mathematical solver (for example through TwinRelay to Codex). If a subproblem is still hard, call the tool on that subproblem again.
 - **`sat_solve`** — exact DPLL SAT solver with unit propagation over CNF (≤ 64 variables, ≤ 4096 clauses, explicit node limit; returns SAT + verified model, UNSAT, or an explicit unknown/limit error).
 - **`boolean_poly_solve`** — exact solver for Boolean polynomial systems in ANF over GF(2) (≤ 16 variables): GF(2) linear row reduction of the equations, exact solution count, first solutions, and UNSAT detection when reduction derives 1 = 0.
@@ -20,14 +21,14 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # local marketplace: cryptomath-local
 ├─ .github/workflows/tests.yml               # CI: unit + MCP protocol tests
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex plugin manifest (v1.1.0)
+│  ├─ plugin.json                            # Codex plugin manifest (v1.2.0)
 │  ├─ mcp.json                               # registers the cryptomath MCP server
 │  ├─ assets/cryptomath.svg                  # icon
 │  ├─ server/cryptomath_mcp.py               # MCP server (stdlib only, Python 3.9+)
 │  ├─ server/decompose_data.py               # pure-math decomposition templates
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # the research skill + decomposition protocol
-│     └─ references/                         # metric definitions, decomposition patterns, literature
+│     └─ references/                         # metrics, decomposition patterns, formalization examples, CodecRoundTrip.lean, literature
 ├─ tests/test_cryptomath_mcp.py              # 36 unit + MCP protocol tests
 ├─ README.md                                 # this bilingual README
 └─ .gitignore
@@ -53,7 +54,7 @@ codex plugin list
 Expect a line like:
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.1.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.2.0  .../plugins/cryptomath
 ```
 
 After updating an already installed copy, run `codex plugin add cryptomath@cryptomath-local` again (or remove and re-add it) so the cache is refreshed, then restart Codex Desktop / open a new session.
@@ -134,11 +135,13 @@ Faithfulness rules are essential: a relaxation's impossibility can imply impossi
 5. **Toy experiments** — exact small-parameter computation with evidence labels `[PROVED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`; state the limits of toy evidence.
 6. **Literature and bounds** — position the construction relative to known results; never invent citations.
 7. **Decompose when stuck** — the protocol above; no "this is hard" stopping point.
-8. **Deliverable template** — question & definitions / model & assumptions / claim / proof or disproof / reproducible experiments / discussion & open problems.
+8. **Verify formally when requested** — extract the exact claim, keep assumptions explicit, check that Lean declarations match the prose, run `lean` / `lake env lean` when available, and inspect `#print axioms` for `sorryAx` or unapproved axioms; report uncompiled code as uncompiled.
+9. **Deliverable template** — question & definitions / model & assumptions / claim / proof or disproof / reproducible experiments / discussion & open problems.
 
 ## Design trade-offs
 
 - **Exact arithmetic first** — S-box, Boolean-function, linear-algebra, LLL, SAT, Boolean-polynomial, and polynomial computations use integers or rationals; LLL Gram–Schmidt uses `fractions.Fraction`.
+- **Lean 4 is optional and external** — the skill includes proof-checking instructions and a core-library example, but Lean is not bundled; a proof is called Lean-verified only after the check has actually run and its axioms have been inspected.
 - **Faithful decomposition** — subproblems carry explicit assumptions and a relation label to the original claim; handoff prompts are self-contained and purely mathematical.
 - **Reproducible outputs** — include inputs, parameters, definitions, and self-checks (LLL determinant, AES-field inverse, linear-system particular solution and nullspace, SAT model verification against all clauses).
 - **Explicit limits** — a metric describes only the given lookup table, not the security of a whole cipher; LLL does not solve SVP/CVP in general; factoring/discrete log are toy-scale only; SAT/Boolean solvers have explicit bounds and never claim answers beyond them.
@@ -151,6 +154,8 @@ python tests\test_cryptomath_mcp.py -v
 ```
 
 36 tests cover: known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; S-box and protocol decomposition; SAT (SAT, UNSAT, pigeonhole PHP(3,2), invalid input); Boolean polynomial systems (unique, UNSAT, idempotence, constants); and a real MCP stdio roundtrip (`initialize` → `tools/list` (11 tools) → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
+
+The Lean example is not compiled by CI (Lean is not bundled). Run `lean references/CodecRoundTrip.lean` from the skill directory when Lean is available, then inspect `#print axioms encode_injective_on_valid`.
 
 After changing the server or skill, re-run the tests and verify in a new Codex session. If Codex Desktop does not hot-reload, quit and reopen it.
 
@@ -168,12 +173,13 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 [English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
 
-> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.1.0。**
+> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.2.0。**
 
 **定位说明。** CryptoMath 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级），以及把困难或表述不清的问题拆成纯数学问题的分解协议；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。分解是保真工具，不是伪装手段：交接卡只包含数学命题与假设；一个操作性请求不会因为被改写成数学题就变得被允许。
 
-## 1.1.0 新特性
+## 1.2.0 新特性
 
+- **合并 `skill/bilingual-math-formalization` 分支**：新增从自然语言提取命题的步骤、“最低成本验证”指引、**Lean 4 证明检查指引**、Lean 核心库示例 `references/CodecRoundTrip.lean`（在有效输入上，由显式往返假设推出编码单射），以及双语形式化示例 `references/formalization-examples.md`。Lean 工具链不随插件提供、插件不会自动安装；本机若可用请自行运行 `lean` / `lake` 检查。
 - **`decompose_problem`**：把困难或卡住的密码学问题拆成 2–8 个自包含的纯数学子问题（模板领域：对称密码本原、代数/SAT、哈希/MAC、公钥/格、协议、侧信道理论、一般问题）。每个子问题包含精确命题、假设、方法、验收标准与建议工具；输出还包含回代说明（lifting）以及可交给其他数学求解者（例如经 TwinRelay 交给 Codex）的自包含**交接卡（handoff prompts）**。子问题仍困难时，可对子问题再次调用本工具递归拆分。
 - **`sat_solve`**：精确 DPLL SAT 求解器（带单位传播），支持 CNF（≤ 64 变量、≤ 4096 子句，显式节点上限）；返回 SAT + 经逐子句验证的模型、UNSAT，或在达到节点上限时明确报“结果未知”。
 - **`boolean_poly_solve`**：求解 GF(2) 上的 ANF 布尔多项式方程组（≤ 16 变量）：先对单项式做 GF(2) 线性行化简，再精确枚举全部解数、返回首批解；若化简推出 1 = 0 则报告 UNSAT。
@@ -186,14 +192,14 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # 本地插件市场：cryptomath-local
 ├─ .github/workflows/tests.yml               # CI：单元 + MCP 协议测试
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex 插件清单（v1.1.0）
+│  ├─ plugin.json                            # Codex 插件清单（v1.2.0）
 │  ├─ mcp.json                               # 注册 cryptomath MCP 服务器
 │  ├─ assets/cryptomath.svg                  # 图标
 │  ├─ server/cryptomath_mcp.py               # MCP 服务器（纯标准库，Python 3.9+）
 │  ├─ server/decompose_data.py               # 纯数学分解模板引擎
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # 研究技能 + 分解协议
-│     └─ references/                         # 指标定义、分解模式、文献锚点
+│     └─ references/                         # 指标定义、分解模式、形式化示例、CodecRoundTrip.lean、文献
 ├─ tests/test_cryptomath_mcp.py              # 36 项单元 + MCP 协议测试
 ├─ README.md                                 # 本中英对照 README
 └─ .gitignore
@@ -219,7 +225,7 @@ codex plugin list
 应看到类似：
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.1.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.2.0  .../plugins/cryptomath
 ```
 
 若本机已装旧版，更新后请再次运行 `codex plugin add cryptomath@cryptomath-local`（或先移除再安装）以刷新缓存，然后重启 Codex Desktop / 新开会话。
@@ -300,11 +306,13 @@ codex plugin marketplace remove cryptomath-local   # 可选
 5. **玩具实验**——小参数精确计算，证据分级 `[PROVED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`；说明玩具证据的局限。
 6. **对照文献与界**——把构造放在已知结果中定位；不编造引用。
 7. **卡住就分解**——使用上面的分解协议，不存在“这很难”就结束。
-8. **交付模板**——问题与定义 / 模型与假设 / 命题 / 证明或反证 / 可复现实验 / 讨论与开放问题。
+8. **按要求做形式验证**——提取精确命题并保留显式假设，核对 Lean 声明与自然语言是否一致；本机有工具链时运行 `lean` / `lake env lean`，并用 `#print axioms` 检查 `sorryAx` 或未获认可的公理；未编译的代码必须如实标注。
+9. **交付模板**——问题与定义 / 模型与假设 / 命题 / 证明或反证 / 可复现实验 / 讨论与开放问题。
 
 ## 设计取舍
 
 - **精确算术优先**——S 盒、布尔函数、线性代数、LLL、SAT、布尔多项式与多项式计算使用整数或有理数；LLL 的 Gram–Schmidt 使用 `fractions.Fraction`。
+- **Lean 4 可选且外部提供**——技能包含证明检查指引与核心库示例，但插件不捆绑 Lean；只有实际运行检查并核对公理依赖后，才称其为 Lean 已验证。
 - **保真分解**——子问题带有显式假设以及与原子命题的关系标签；交接卡自包含且只有数学内容。
 - **可复现输出**——包含输入、参数、定义与自检（LLL 行列式、AES 域逆、线性方程组特解与零空间、SAT 模型逐子句验证）。
 - **明确局限**——指标只描述给定查找表，不等于整个密码的安全性；LLL 不一般性地解 SVP/CVP；分解/离散对数只适合玩具规模；SAT/布尔求解器有明确上限，不越过上限声称结论。
@@ -317,6 +325,8 @@ python tests\test_cryptomath_mcp.py -v
 ```
 
 36 项测试覆盖：AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；S 盒与协议分解；SAT（SAT、UNSAT、鸽巢 PHP(3,2)、非法输入）；布尔多项式方程组（唯一解、UNSAT、幂等、常量）；以及真实 MCP stdio 往返（`initialize` → `tools/list`（11 个工具）→ `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
+
+Lean 示例不参与 CI 编译（Lean 不随插件提供）。本机有 Lean 时，在技能目录运行 `lean references/CodecRoundTrip.lean`，再用 `#print axioms encode_injective_on_valid` 检查公理依赖。
 
 修改服务器或技能后，重新运行测试，并在新的 Codex 会话中验证。如果 Codex Desktop 没有热加载，退出并重新打开它。
 

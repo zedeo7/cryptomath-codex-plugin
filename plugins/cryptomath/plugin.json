@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cryptomath",
-  "version": "1.1.0",
-  "description": "Cryptography mathematics research copilot: formalization, pure-math decomposition of hard questions, exact toy-model experiments, and rigorous theory writing.",
+  "version": "1.2.0",
+  "description": "Cryptography mathematics research copilot: formalization, pure-math decomposition of hard questions, Lean 4 proof-checking guidance, exact toy-model experiments, and rigorous theory writing.",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
@@ -10,7 +10,7 @@
         "displayName": "CryptoMath 密码学数学研究台",
         "logo": "./assets/cryptomath.svg",
         "shortDescription": "把密码学问题当作严格数学来做：形式化、证明、可复现的玩具实验。",
-        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: formal research briefs, pure-math decomposition with handoff prompts for hard or stuck questions, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
+        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: formal research briefs, pure-math decomposition with handoff prompts for hard or stuck questions, claim extraction and lowest-cost verification guidance, optional Lean 4 proof-checking instructions with a core-library example, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
         "developerName": "CryptoMath",
         "category": "Productivity",
         "defaultPrompt": [

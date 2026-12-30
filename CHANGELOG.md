@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0 — 2026-12-30
+
+### Added (merged from the `skill/bilingual-math-formalization` branch)
+- Claim-extraction guidance in the skill: fix the deliverable type, bind objects and notation, preserve the source of each condition, write a testable target, split by dependency.
+- "Lowest-cost verification" guidance: try direct proof, a known theorem, or a minimal counterexample first; use `research_brief` only for multi-step planning; distinguish finite-sample `[COMPUTED]` evidence from universal proofs.
+- Lean 4 proof-checking instructions: align the natural-language claim with the Lean declaration, reuse the project toolchain (`lean` / `lake env lean` / `lake build`), repair diagnostics, inspect `#print axioms` for `sorryAx` or unapproved axioms, and never claim a proof is Lean-verified unless the check actually ran.
+- `references/CodecRoundTrip.lean`: a Lean core-library proof that the encoder is injective on valid messages, derived from an explicit round-trip hypothesis. Not compiled in CI (Lean is not bundled).
+- `references/formalization-examples.md`: bilingual worked examples (matrix column sums imply singularity; round-trip tests do not prove a codec reversible) and a claim-extraction checklist.
+- README: Lean guidance, updated repository layout and version references; the branch's stricter "stop if a subproblem advances cryptanalysis" rule was intentionally not adopted, so the plugin keeps the v1.1 research scope (self-designed/public primitives and toy parameters are legitimate theory; operational misuse stays out of scope).
+
+### Changed
+- `SKILL.md` merged: v1.1.0 research stance, workflow and pure-math decomposition protocol plus the branch's claim-extraction, lowest-cost verification, Lean 4 section, and bilingual examples.
+- `plugin.json` version bumped to 1.2.0; descriptions updated.
+
 ## 1.1.0 — 2026-12-30
 
 ### Added
