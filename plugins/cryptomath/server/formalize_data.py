@@ -39,7 +39,7 @@ _GOAL_KEYWORDS: List[Tuple[str, Tuple[str, ...]]] = [
     ("experiment", ("实验", "测试", "仿真", "benchmark", "experiment", "simulate")),
     ("construct", ("构造", "设计", "找到", "找一个", "construct", "design", "find")),
     ("bound", ("上界", "下界", "bound", "upper bound", "lower bound")),
-    ("formalize", ("形式化", "定义", "重述", "formalize", "define")),
+    ("formalize", ("形式化", "重述", "formalize")),
 ]
 
 # decompose_data.GOALS has no "experiment" key; experimental / benchmark

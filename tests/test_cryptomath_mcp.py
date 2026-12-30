@@ -235,6 +235,9 @@ class ToolUnitTests(unittest.TestCase):
         self.assertIn("目标类型：探索、建模并给出证据分级", text)
         text = cm.tool_formalize_request({"request": "证明这个协议归约", "goal": "prove"})
         self.assertIn("（用户指定）", text)
+        text = cm.tool_formalize_request({"request": "定义为 P 的 20 轮置换，问：能否证明某个界？或者反驳它？"})
+        self.assertIn("目标类型：证明", text)
+        self.assertNotIn("目标类型：形式化与定义", text)
 
     def test_formalize_handoff_flag_context_and_validation(self):
         text = cm.tool_formalize_request({"request": "证明这个协议归约", "handoff": False})
