@@ -119,7 +119,9 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 ---
 
-## 简体中文
+<a id="简体中文"></a>
+
+## CryptoMath — Codex 密码学数学研究插件
 
 [English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
 
