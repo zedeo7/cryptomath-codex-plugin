@@ -1712,7 +1712,7 @@ def handle_message(message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     mid = message.get("id")
     params = message.get("params") or {}
     if method == "initialize":
-        proto = params.get("protocolVersion") or PROTOCOL_VERSION
+        proto = PROTOCOL_VERSION
         return {
             "jsonrpc": "2.0",
             "id": mid,
@@ -1731,7 +1731,7 @@ def handle_message(message: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOL_SPECS}}
     if method == "tools/call":
         name = params.get("name")
-        arguments = params.get("arguments") or {}
+        arguments = params.get("arguments", {})
         if name not in TOOLS:
             return {"jsonrpc": "2.0", "id": mid, "result": _text_result("Unknown tool: %s" % name, True)}
         if not isinstance(arguments, dict):
