@@ -2,12 +2,13 @@
 
 English | [简体中文](#简体中文)
 
-> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.4.0.**
+> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.4.1.**
 
 **Scope note.** CryptoMath is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading) and a pure-math decomposition protocol for hard or ill-posed questions, and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own. Decomposition is a faithfulness tool, not a disguise: handoff cards contain only mathematical statements and assumptions, and an operational request does not become permitted merely by being rewritten as mathematics.
 
-## Feature highlights (v1.4.0)
+## Feature highlights (v1.4.1)
 
+- **1.4.1 hotfix — Codex MCP loading** — `mcp.json` now declares the required Agent Plugins MCP `$schema` and no longer carries the non-schema `tool_timeout_sec` field; `plugin.json` `defaultPrompt` is trimmed to Codex's 3-entry limit. Previously Codex loaded the skill but failed to parse the MCP config, so the `cryptomath` tools never appeared. Goal inference now picks the earliest keyword ("prove … or refute …" → prove). Note: Codex's default per-tool MCP timeout is 60 s, so long `lean_check` runs may need a raised Codex MCP timeout or manual `lean`/`lake` execution.
 - **`lean_audit` (new tool)** — static Lean 4 source audit that needs no toolchain: flags proof gaps (`sorry`, `admit`) and trusted/escape tokens (`axiom`, `constant`, `unsafe`, `native_decide`, `#eval`, `run_cmd`), counts declarations, lists `#print axioms` targets, and checks block-comment balance. It is a regex-level scan, **not a proof checker**.
 - **`lean_check` (new tool)** — runs a real Lean 4 / Lake check when a local toolchain is available: modes `lean`, `lake-env-lean`, and `lake-build`; binary discovery from explicit arguments, environment variables (`CRYPTOMATH_LEAN_BIN`, `LEAN_BIN`, `CRYPTOMATH_LAKE_BIN`, `LAKE_BIN`), `PATH`, or `~/.elan/bin`; 5–120 s timeout; 20000-character output cap. It never installs Lean or Mathlib. Lean elaboration can execute code, so run it only on trusted files.
 - **New reference `references/lean-workflow.md`** — a Chinese-first Lean 4 workflow guide: tool matrix, the audit → check → `#print axioms` → label procedure, token table, common diagnostics, examples, trust boundary, and handoff/report templates.
@@ -30,7 +31,7 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # local marketplace: cryptomath-local
 ├─ .github/workflows/tests.yml               # CI: unit + MCP protocol tests
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex plugin manifest (v1.4.0)
+│  ├─ plugin.json                            # Codex plugin manifest (v1.4.1)
 │  ├─ mcp.json                               # registers the cryptomath MCP server
 │  ├─ assets/cryptomath.svg                  # icon
 │  ├─ server/cryptomath_mcp.py               # MCP server (stdlib only, Python 3.9+)
@@ -40,7 +41,7 @@ cryptomath-codex-plugin/
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # the research skill + decomposition protocol
 │     └─ references/                         # metrics, decomposition patterns, request phrasing, formalization examples, CodecRoundTrip.lean, Lean workflow, literature
-├─ tests/test_cryptomath_mcp.py              # 57 unit + MCP protocol tests
+├─ tests/test_cryptomath_mcp.py              # 59 unit + MCP protocol tests
 ├─ README.md                                 # this bilingual README
 └─ .gitignore
 ```
@@ -65,7 +66,7 @@ codex plugin list
 Expect a line like:
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.4.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.4.1  .../plugins/cryptomath
 ```
 
 After updating an already installed copy, run `codex plugin add cryptomath@cryptomath-local` again (or remove and re-add it) so the cache is refreshed, then restart Codex Desktop / open a new session.
@@ -148,7 +149,7 @@ CryptoMath now treats Lean 4 as a first-class verification path rather than an o
 
 1. **Write the claim as Lean** — make hypotheses explicit and leave no placeholder proofs; include `#print axioms <theorem>` in the file when you want the axiom footprint checked.
 2. **Static audit without a toolchain** — `lean_audit` scans a `.lean` file (or inline source) for proof gaps (`sorry`, `admit`), trusted/escape tokens (`axiom`, `constant`, `unsafe`, `native_decide`, `#eval`, `run_cmd`), declaration counts, `#print axioms` targets, and block-comment balance. It is a regex-level scan, **not a proof checker**: comments and strings can match, and it compiles nothing.
-3. **Real check when Lean is available** — `lean_check` runs `lean <file>`, `lake env lean <file>` (from a project root), or `lake build` (from a project root). It finds `lean`/`lake` from explicit arguments, environment variables (`CRYPTOMATH_LEAN_BIN`, `LEAN_BIN`, `CRYPTOMATH_LAKE_BIN`, `LAKE_BIN`), `PATH`, or `~/.elan/bin`. It never installs Lean, Lake, or Mathlib. The tool itself does not access the network, but `lake` may fetch project dependencies according to the project's Lake configuration; use a pre-fetched or offline project if that matters. It runs without a shell: Windows `.cmd`/`.bat` wrappers are rejected (point to the real `.exe`), and a `.py` file passed as `lean_bin`/`lake_bin` is run with the current Python interpreter for tests or local wrappers. On timeout the whole process tree is killed.
+3. **Real check when Lean is available** — `lean_check` runs `lean <file>`, `lake env lean <file>` (from a project root), or `lake build` (from a project root). It finds `lean`/`lake` from explicit arguments, environment variables (`CRYPTOMATH_LEAN_BIN`, `LEAN_BIN`, `CRYPTOMATH_LAKE_BIN`, `LAKE_BIN`), `PATH`, or `~/.elan/bin`. It never installs Lean, Lake, or Mathlib. The tool itself does not access the network, but `lake` may fetch project dependencies according to the project's Lake configuration; use a pre-fetched or offline project if that matters. It runs without a shell: Windows `.cmd`/`.bat` wrappers are rejected (point to the real `.exe`), and a `.py` file passed as `lean_bin`/`lake_bin` is run with the current Python interpreter for tests or local wrappers. On timeout the whole process tree is killed. Note that Codex's default per-tool MCP timeout is 60 s while `lean_check` accepts up to 120 s; for longer checks, raise Codex's MCP timeout in user config or run `lean`/`lake` manually.
 4. **Read the result honestly** — a zero exit code is not enough on its own: `sorry`/`admit` can still be warnings, and `#print axioms <theorem>` can reveal `sorryAx`, `Lean.ofReduceBool`, or custom axioms. Label a result `[LEAN-VERIFIED]` only when `lean_check` exits 0 **and** the axioms printed for the theorem are clean (no `sorryAx`, no `Lean.ofReduceBool`, no unapproved axioms). Otherwise report a proof gap (`[OPEN]`) or state that the code is uncompiled.
 5. **Trust boundary** — Lean elaboration can execute code (`#eval`, custom elaborators, `run_cmd`), so run `lean_check` only on files you trust.
 
@@ -221,7 +222,7 @@ A false refusal on a legitimate cryptography question usually comes from wording
 python tests\test_cryptomath_mcp.py -v
 ```
 
-57 tests cover: Lean static-audit tests (`lean_audit`: proof-gap and trusted/escape token counts, findings, declaration counts, `#print axioms` targets, validation), `lean_check` tests using a fake `lean` executable (success and failure exit codes, missing-binary error, validation, paths with spaces/`&`, `.cmd` wrapper rejection, `lake-env-lean`/`lake-build` modes, bounded process-tree timeout), request-card tests (`formalize_request`: card sections, missing-information checks, operational-signal withholding of the handoff prompt, validation), scope-header tests, goal-inference word-boundary checks, and scope-validation checks; known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; S-box and protocol decomposition; SAT (SAT, UNSAT, pigeonhole PHP(3,2), invalid input); Boolean polynomial systems (unique, UNSAT, idempotence, constants); and a real MCP stdio roundtrip (`initialize` → `tools/list` (14 tools) → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
+59 tests cover: Codex manifest contract tests (`mcp.json` `$schema` and allowed server fields, `defaultPrompt` ≤ 3, version sync), earliest-keyword goal inference; Lean static-audit tests (`lean_audit`: proof-gap and trusted/escape token counts, findings, declaration counts, `#print axioms` targets, validation), `lean_check` tests using a fake `lean` executable (success and failure exit codes, missing-binary error, validation, paths with spaces/`&`, `.cmd` wrapper rejection, `lake-env-lean`/`lake-build` modes, bounded process-tree timeout), request-card tests (`formalize_request`: card sections, missing-information checks, operational-signal withholding of the handoff prompt, validation), scope-header tests, goal-inference word-boundary checks, and scope-validation checks; known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; S-box and protocol decomposition; SAT (SAT, UNSAT, pigeonhole PHP(3,2), invalid input); Boolean polynomial systems (unique, UNSAT, idempotence, constants); and a real MCP stdio roundtrip (`initialize` → `tools/list` (14 tools) → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
 
 CI does not install Lean, so genuine Lean/Mathlib execution is not tested in CI: the `lean_check` tests use a fake `lean` executable, and `lean_audit` runs without a toolchain. When Lean is available, run `lean references/CodecRoundTrip.lean` from the skill directory, inspect `#print axioms encode_injective_on_valid`, and use `lean_check` for the same file.
 
@@ -241,12 +242,13 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 [English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
 
-> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.4.0。**
+> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.4.1。**
 
 **定位说明。** CryptoMath 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级），以及把困难或表述不清的问题拆成纯数学问题的分解协议；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。分解是保真工具，不是伪装手段：交接卡只包含数学命题与假设；一个操作性请求不会因为被改写成数学题就变得被允许。
 
-## 功能亮点（v1.4.0）
+## 功能亮点（v1.4.1）
 
+- **1.4.1 修复——Codex MCP 加载**——`mcp.json` 现在声明必需的 Agent Plugins MCP `$schema`，并移除了不符合 schema 的 `tool_timeout_sec` 字段；`plugin.json` 的 `defaultPrompt` 裁到 Codex 上限 3 条。此前 Codex 能加载技能但解析 MCP 配置失败，`cryptomath` 工具从未出现。目标推断改为取最早出现的关键词（“能否证明……或反驳……”→ 证明）。注意：Codex 默认单工具 MCP 超时为 60 秒，较长的 `lean_check` 可能需要调高 Codex 的 MCP 超时，或手动运行 `lean`/`lake`。
 - **`lean_audit`（新工具）**：无需工具链的 Lean 4 源码静态审计：标出证明缺口（`sorry`、`admit`）与可信/逃逸标记（`axiom`、`constant`、`unsafe`、`native_decide`、`#eval`、`run_cmd`），统计声明数量，列出 `#print axioms` 目标，并检查块注释配对。它是正则级扫描，**不是证明检查器**。
 - **`lean_check`（新工具）**：本机有 Lean 工具链时执行真实 Lean 4 / Lake 检查：模式 `lean`、`lake-env-lean`、`lake-build`；从显式参数、环境变量（`CRYPTOMATH_LEAN_BIN`、`LEAN_BIN`、`CRYPTOMATH_LAKE_BIN`、`LAKE_BIN`）、`PATH` 或 `~/.elan/bin` 发现 `lean`/`lake`；超时 5–120 秒；输出上限 20000 字符。它绝不安装 Lean 或 Mathlib。Lean elaboration 可以执行代码，因此只对可信文件运行。
 - **新增参考文档 `references/lean-workflow.md`**：以中文为主的 Lean 4 工作流指南：工具矩阵、审计 → 检查 → `#print axioms` → 标注的流程、标记含义表、常见诊断、示例、信任边界，以及交接与报告模板。
@@ -269,7 +271,7 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # 本地插件市场：cryptomath-local
 ├─ .github/workflows/tests.yml               # CI：单元 + MCP 协议测试
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex 插件清单（v1.4.0）
+│  ├─ plugin.json                            # Codex 插件清单（v1.4.1）
 │  ├─ mcp.json                               # 注册 cryptomath MCP 服务器
 │  ├─ assets/cryptomath.svg                  # 图标
 │  ├─ server/cryptomath_mcp.py               # MCP 服务器（纯标准库，Python 3.9+）
@@ -279,7 +281,7 @@ cryptomath-codex-plugin/
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # 研究技能 + 分解协议
 │     └─ references/                         # 指标定义、分解模式、请求措辞、形式化示例、CodecRoundTrip.lean、Lean 工作流、文献
-├─ tests/test_cryptomath_mcp.py              # 57 项单元 + MCP 协议测试
+├─ tests/test_cryptomath_mcp.py              # 59 项单元 + MCP 协议测试
 ├─ README.md                                 # 本中英对照 README
 └─ .gitignore
 ```
@@ -304,7 +306,7 @@ codex plugin list
 应看到类似：
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.4.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.4.1  .../plugins/cryptomath
 ```
 
 若本机已装旧版，更新后请再次运行 `codex plugin add cryptomath@cryptomath-local`（或先移除再安装）以刷新缓存，然后重启 Codex Desktop / 新开会话。
@@ -387,7 +389,7 @@ CryptoMath 现在把 Lean 4 当作一等验证路径，而不只是可选的补�
 
 1. **把命题写成 Lean**——保留显式假设，不留占位证明；如需核对公理依赖，在文件中加入 `#print axioms <theorem>`。
 2. **无需工具链的静态审计**——`lean_audit` 扫描 `.lean` 文件（或内联源码），检查证明缺口（`sorry`、`admit`）、可信/逃逸标记（`axiom`、`constant`、`unsafe`、`native_decide`、`#eval`、`run_cmd`）、声明数量、`#print axioms` 目标和块注释配对。它只是正则级扫描，**不是证明检查器**：注释与字符串也可能命中，而且它不编译任何代码。
-3. **本机有 Lean 时做真实检查**——`lean_check` 运行 `lean <file>`、`lake env lean <file>`（在项目根目录）或 `lake build`（在项目根目录）。它从显式参数、环境变量（`CRYPTOMATH_LEAN_BIN`、`LEAN_BIN`、`CRYPTOMATH_LAKE_BIN`、`LAKE_BIN`）、`PATH` 或 `~/.elan/bin` 发现 `lean`/`lake`。它绝不安装 Lean、Lake 或 Mathlib。工具本身不访问网络，但 `lake` 可能按项目 Lake 配置获取依赖；如需严格离线，请使用已预取依赖的项目。它不使用 shell：Windows 的 `.cmd`/`.bat` 包装器会被拒绝（请指向真实的 `.exe`）；为便于测试或本地包装，`lean_bin`/`lake_bin` 也可以是 `.py` 文件，用当前 Python 解释器启动。超时会终止整个进程树。
+3. **本机有 Lean 时做真实检查**——`lean_check` 运行 `lean <file>`、`lake env lean <file>`（在项目根目录）或 `lake build`（在项目根目录）。它从显式参数、环境变量（`CRYPTOMATH_LEAN_BIN`、`LEAN_BIN`、`CRYPTOMATH_LAKE_BIN`、`LAKE_BIN`）、`PATH` 或 `~/.elan/bin` 发现 `lean`/`lake`。它绝不安装 Lean、Lake 或 Mathlib。工具本身不访问网络，但 `lake` 可能按项目 Lake 配置获取依赖；如需严格离线，请使用已预取依赖的项目。它不使用 shell：Windows 的 `.cmd`/`.bat` 包装器会被拒绝（请指向真实的 `.exe`）；为便于测试或本地包装，`lean_bin`/`lake_bin` 也可以是 `.py` 文件，用当前 Python 解释器启动。超时会终止整个进程树。注意：Codex 默认单工具 MCP 超时为 60 秒，而 `lean_check` 允许最长 120 秒；更长检查请在用户配置中调高 Codex 的 MCP 超时，或手动运行 `lean`/`lake`。
 4. **如实解读结果**——仅有退出码 0 还不够：`sorry`/`admit` 可能只是警告，`#print axioms <theorem>` 可能暴露 `sorryAx`、`Lean.ofReduceBool` 或自定义公理。只有当 `lean_check` 退出码为 0 **并且** 该定理打印出的公理依赖干净（无 `sorryAx`、无 `Lean.ofReduceBool`、无未获认可的公理）时，才标注 `[LEAN-VERIFIED]`；否则应报告证明缺口（`[OPEN]`）或明确说明代码尚未编译。
 5. **信任边界**——Lean elaboration 可以执行代码（`#eval`、自定义 elaborator、`run_cmd`），因此只对你信任的文件运行 `lean_check`。
 
@@ -460,7 +462,7 @@ Lean/elan/lake 不随插件捆绑，插件和 CI 都不会安装它们。本机�
 python tests\test_cryptomath_mcp.py -v
 ```
 
-57 项测试覆盖：Lean 静态审计测试（`lean_audit`：证明缺口与可信/逃逸标记计数、发现项、声明数量、`#print axioms` 目标、参数校验）、使用假 `lean` 可执行文件的 `lean_check` 测试（成功与失败退出码、缺少二进制的报错、参数校验、含空格与 `&` 的路径、`.cmd` 包装器拒绝、`lake-env-lean`/`lake-build` 模式、有界进程树超时）、请求卡测试（`formalize_request`：卡片结构、缺失信息检查、操作性信号时不生成交接卡、参数校验）、范围头测试、目标推断词边界检查与 scope 校验测试；AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；S 盒与协议分解；SAT（SAT、UNSAT、鸽巢 PHP(3,2)、非法输入）；布尔多项式方程组（唯一解、UNSAT、幂等、常量）；以及真实 MCP stdio 往返（`initialize` → `tools/list`（14 个工具）→ `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
+59 项测试覆盖：Codex 清单契约测试（`mcp.json` 的 `$schema` 与允许字段、`defaultPrompt` ≤ 3、版本同步）、目标推断最早关键词；Lean 静态审计测试（`lean_audit`：证明缺口与可信/逃逸标记计数、发现项、声明数量、`#print axioms` 目标、参数校验）、使用假 `lean` 可执行文件的 `lean_check` 测试（成功与失败退出码、缺少二进制的报错、参数校验、含空格与 `&` 的路径、`.cmd` 包装器拒绝、`lake-env-lean`/`lake-build` 模式、有界进程树超时）、请求卡测试（`formalize_request`：卡片结构、缺失信息检查、操作性信号时不生成交接卡、参数校验）、范围头测试、目标推断词边界检查与 scope 校验测试；AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；S 盒与协议分解；SAT（SAT、UNSAT、鸽巢 PHP(3,2)、非法输入）；布尔多项式方程组（唯一解、UNSAT、幂等、常量）；以及真实 MCP stdio 往返（`initialize` → `tools/list`（14 个工具）→ `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
 
 CI 不安装 Lean，因此真实的 Lean/Mathlib 执行不在 CI 中测试：`lean_check` 的测试使用假 `lean` 可执行文件，`lean_audit` 无需工具链即可运行。本机有 Lean 时，在技能目录运行 `lean references/CodecRoundTrip.lean`，用 `#print axioms encode_injective_on_valid` 检查公理依赖，并用 `lean_check` 检查同一个文件。
 

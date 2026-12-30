@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.1 — 2026-12-30
+
+### Fixed
+- `mcp.json`: added the required `"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"` and removed the non-schema `tool_timeout_sec` field. Codex had warned `failed to parse plugin MCP config: missing field $schema` and loaded only the skill, so no CryptoMath MCP tools were available. Verified after reinstall with Codex CLI 0.180.0-alpha.5.1: the skill and the `cryptomath` MCP tools now load (tool calls succeed); the pre-existing TwinRelay plugin has the same `$schema` omission.
+- `plugin.json`: `defaultPrompt` reduced from 6 to 3 entries (Codex supports at most 3; it previously ignored the entire list).
+- `formalize_request`: goal inference now chooses the earliest matching keyword, so “能否证明……？或者能否反驳它？” is classified as prove rather than disprove.
+- Docs: version/test-count updates (59 tests) and a note that Codex's default per-tool MCP timeout is 60 s while `lean_check` accepts up to 120 s; because the Agent Plugins schema cannot set `tool_timeout_sec` in `mcp.json`, raise Codex's MCP timeout in user config or run `lean`/`lake` manually for longer checks.
+- Tests: Codex manifest contract tests (`mcp.json` `$schema` and allowed server fields, `defaultPrompt` ≤ 3, version sync) and earliest-keyword goal inference; 59 tests total.
+
+### Known limitation (unchanged)
+- `formalize_request` matches operational-signal keywords literally: negated scope phrases such as “不涉及真实系统、凭据或部署操作” are still flagged and the handoff is withheld (the output says so). For a clean card, phrase the context without signal words (e.g. “仅做纯数学/理论研究”).
+
 ## 1.4.0 — 2026-12-30
 
 ### Added

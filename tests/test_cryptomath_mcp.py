@@ -264,6 +264,29 @@ class ToolUnitTests(unittest.TestCase):
         text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性", "scope": scope500, "handoff": False})
         self.assertIn("- 范围声明：**" + scope500 + "**", text)
 
+    def test_manifest_matches_codex_plugin_contract(self):
+        root = os.path.abspath(os.path.join(HERE, ".."))
+        plugin_dir = os.path.join(root, "plugins", "cryptomath")
+        with open(os.path.join(plugin_dir, "mcp.json"), encoding="utf-8") as handle:
+            mcp = json.load(handle)
+        self.assertEqual(mcp.get("$schema"), "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json")
+        self.assertEqual(set(mcp.keys()), {"$schema", "mcpServers"})
+        server = mcp["mcpServers"]["cryptomath"]
+        self.assertLessEqual(set(server.keys()), {"type", "command", "args", "env", "cwd"})
+        self.assertEqual(server.get("type"), "stdio")
+        args = [str(a).replace("${PLUGIN_ROOT}", plugin_dir) for a in server.get("args", [])]
+        self.assertTrue(args and os.path.isfile(args[0]))
+        with open(os.path.join(plugin_dir, "plugin.json"), encoding="utf-8") as handle:
+            plugin = json.load(handle)
+        self.assertEqual(plugin.get("version"), cm.SERVER_VERSION)
+        prompts = plugin["extensions"]["com.openai"]["interface"]["defaultPrompt"]
+        self.assertLessEqual(len(prompts), 3)
+
+    def test_formalize_goal_uses_earliest_keyword(self):
+        text = cm.tool_formalize_request({"request": "能否证明这个命题？或者能否反驳它？"})
+        self.assertIn("目标类型：证明", text)
+        self.assertNotIn("目标类型：反驳", text)
+
     def test_about_lists_all_tools(self):
         text = cm.tool_about({})
         for name in ("research_brief", "formalize_request", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll", "lean_audit", "lean_check"):

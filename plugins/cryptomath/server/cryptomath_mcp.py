@@ -31,7 +31,7 @@ import formalize_data  # noqa: E402  (local module next to this file)
 import lean_data  # noqa: E402  (local module next to this file)
 
 SERVER_NAME = "cryptomath"
-SERVER_VERSION = "1.4.0"
+SERVER_VERSION = "1.4.1"
 PROTOCOL_VERSION = "2024-11-05"
 
 MAX_GF2_BITS = 1024

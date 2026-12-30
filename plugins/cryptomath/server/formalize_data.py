@@ -135,16 +135,35 @@ def _keyword_present(keyword: str, text_lower: str) -> bool:
     return kw in text_lower
 
 
+def _keyword_position(keyword: str, text_lower: str) -> int:
+    kw = keyword.lower()
+    if _ASCII_WORD_RE.match(kw):
+        pattern = r"(?<![a-z0-9_])" + re.escape(kw) + r"(?![a-z0-9_])"
+        m = re.search(pattern, text_lower)
+        return m.start() if m else -1
+    return text_lower.find(kw)
+
+
 def _infer_goal(request_lower: str) -> Tuple[str, bool]:
-    """Return (goal key in GOALS, whether any deliverable keyword matched)."""
+    """Return (goal key in GOALS, whether any deliverable keyword matched).
+
+    The earliest matching keyword wins (ties broken by the fixed group order),
+    so 'prove ... or refute ...' is classified by whichever appears first.
+    """
+    best = None  # (position, order, group)
+    order = 0
     for group, keywords in _GOAL_KEYWORDS:
         for keyword in keywords:
-            if _keyword_present(keyword, request_lower):
-                goal = _GOAL_ALIASES.get(group, group)
-                if goal not in GOALS:
-                    goal = "explore"
-                return goal, True
-    return "explore", False
+            pos = _keyword_position(keyword, request_lower)
+            if pos >= 0 and (best is None or (pos, order) < (best[0], best[1])):
+                best = (pos, order, group)
+        order += 1
+    if best is None:
+        return "explore", False
+    goal = _GOAL_ALIASES.get(best[2], best[2])
+    if goal not in GOALS:
+        goal = "explore"
+    return goal, True
 
 
 def _scan_signals(text_lower: str) -> List[Tuple[str, List[str]]]:

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cryptomath",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Cryptography mathematics research copilot: request clarification, formalization, pure-math decomposition of hard questions, Lean 4 audit and proof-checking tools, exact toy-model experiments, and rigorous theory writing.",
   "extensions": {
     "com.openai": {
@@ -14,11 +14,8 @@
         "developerName": "CryptoMath",
         "category": "Productivity",
         "defaultPrompt": [
-          "用 CryptoMath 把这个问题变成严格的研究计划，并和我一起推导。",
-          "分析这个 S 盒的差分均匀性、线性偏差和代数次数，并解释这些指标能说明什么、不能说明什么。",
-          "为这个小参数模型设计可复现实验，区分已证明的结论和实验证据。",
+          "用 CryptoMath 把这个密码学问题形式化，并给我一个严格的研究计划。",
           "把这个卡住的密码学难题拆成几个自包含的纯数学子问题，并生成可以交给其他求解者的纯数学交接卡。",
-          "先帮我澄清这个密码学问题的研究背景、缺失信息与可接受的纯数学表述，再决定是否拆分。",
           "用 lean_audit 审计这个 Lean 4 证明的 sorry/axiom，再用 lean_check 实际检查并解读诊断。"
         ]
       }
