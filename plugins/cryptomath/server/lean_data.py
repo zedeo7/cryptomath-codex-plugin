@@ -8,7 +8,7 @@ Two different things live here, and the difference matters:
   proof.  It flags proof gaps (``sorry``/``admit``), trusted/escape tokens
   (``axiom``, ``constant``, ``unsafe``, ``native_decide``, ``#eval``,
   ``run_cmd``), counts declarations, lists ``#print axioms`` targets, and
-  checks block-comment balance.  Because it is text-based it may match words
+  checks block-comment balance.  Because it is text-based, other audit checks may match words
   inside comments or strings, and a clean audit is not evidence that a file
   compiles.
 * ``build_lean_check`` runs a real Lean 4 / Lake command from a toolchain that
@@ -43,6 +43,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -73,7 +74,6 @@ LEAN_ENV_NAMES: Tuple[str, ...] = ("CRYPTOMATH_LEAN_BIN", "LEAN_BIN")
 LAKE_ENV_NAMES: Tuple[str, ...] = ("CRYPTOMATH_LAKE_BIN", "LAKE_BIN")
 BATCH_SUFFIXES: Tuple[str, ...] = (".cmd", ".bat")
 TASKKILL_TIMEOUT_SEC = 5
-DRAIN_TIMEOUT_SEC = 1.0
 KILL_WAIT_SEC = 0.25
 
 
@@ -100,6 +100,37 @@ _DECL_RE = re.compile(
     r"opaque|axiom|constant)\b"
 )
 _PRINT_AXIOMS_RE = re.compile(r"#print\s+axioms\s+([A-Za-z0-9_.']+)")
+
+
+_GAP_SCAN_RE = re.compile(
+    r'--[^\r\n]*|/-|r(?P<hashes>#+)".*?"(?P=hashes)|"(?:\\.|[^"\\])*"',
+    re.DOTALL,
+)
+_BLOCK_DELIMITER_RE = re.compile(r"/-|-/")
+
+
+def _mask_gap_scan_literals(text: str) -> str:
+    """Mask comments and strings while preserving positions and line breaks."""
+    pieces: List[str] = []
+    offset = 0
+    while True:
+        match = _GAP_SCAN_RE.search(text, offset)
+        if match is None:
+            pieces.append(text[offset:])
+            return "".join(pieces)
+        pieces.append(text[offset:match.start()])
+        end = match.end()
+        if match.group() == "/-":
+            depth = 1
+            for delimiter in _BLOCK_DELIMITER_RE.finditer(text, end):
+                depth += 1 if delimiter.group() == "/-" else -1
+                if depth == 0:
+                    end = delimiter.end()
+                    break
+            else:
+                end = len(text)
+        pieces.append(re.sub(r"\S", " ", text[match.start():end]))
+        offset = end
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +199,7 @@ def build_lean_audit(args: Dict[str, Any]) -> str:
         source_display = "<inline source>"
 
     lines = text.splitlines()
+    gap_scan_lines = _mask_gap_scan_literals(text).splitlines()
 
     counts: Dict[str, int] = {tag: 0 for tag in TOKEN_ORDER}
     decl_counts: Dict[str, int] = {kind: 0 for kind in DECL_KINDS}
@@ -176,7 +208,8 @@ def build_lean_audit(args: Dict[str, Any]) -> str:
     for line_no, line in enumerate(lines, 1):
         snippet = line.strip()[:SNIPPET_CHARS]
         for tag, pattern in TOKEN_PATTERNS:
-            occurrences = len(pattern.findall(line))
+            scan_line = gap_scan_lines[line_no - 1] if tag in PROOF_TOKENS else line
+            occurrences = len(pattern.findall(scan_line))
             if occurrences:
                 counts[tag] += occurrences
                 for _ in range(occurrences):
@@ -243,7 +276,7 @@ def build_lean_audit(args: Dict[str, Any]) -> str:
             "- No axiom/constant/unsafe/native_decide/#eval/run_cmd tokens found."
         )
     out.append(
-        "- Static scan only: this does not compile the file and may match words inside comments or strings. "
+        "- Static scan only: this does not compile the file. Other audit checks may match words inside comments or strings. "
         "Use `lean_check` for actual Lean/Lake verification; include `#print axioms <theorem>` and inspect its output."
     )
     out.extend(["", "## Findings (file:line)"])
@@ -491,64 +524,39 @@ def _terminate_process_tree(proc: "subprocess.Popen[str]") -> None:
         pass
 
 
-def _drain_and_close_after_timeout(proc: "subprocess.Popen[str]") -> None:
-    """Collect output briefly after a kill, then close pipes; never hangs."""
-    try:
-        proc.communicate(timeout=DRAIN_TIMEOUT_SEC)
-    except subprocess.TimeoutExpired:
-        try:
-            proc.kill()
-        except OSError:
-            pass
-        try:
-            proc.communicate(timeout=KILL_WAIT_SEC)
-        except (subprocess.TimeoutExpired, OSError, ValueError):
-            pass
-    except (OSError, ValueError):
-        pass
-    for stream in (proc.stdout, proc.stderr):
-        if stream is not None:
-            try:
-                stream.close()
-            except (OSError, ValueError):
-                pass
-
-
 def _run_process(argv: List[str], cwd: Optional[str], timeout_sec: int) -> "subprocess.CompletedProcess[str]":
-    """Run ``argv`` directly (no shell) with a hard wall-clock bound.
-
-    The child gets its own process group/session so a timeout can kill the
-    whole tree, including grandchildren that inherited the stdout/stderr pipes.
-    Output collection after the kill is itself bounded.
-    """
+    """Run without pipes so descendants cannot delay timeout cleanup."""
     popen_kwargs: Dict[str, Any] = {
         "cwd": cwd,
         "shell": False,
         "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.PIPE,
-        "stderr": subprocess.PIPE,
-        "text": True,
-        "encoding": "utf-8",
-        "errors": "replace",
     }
     if os.name == "nt":
         popen_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         popen_kwargs["start_new_session"] = True
-    proc = subprocess.Popen(argv, **popen_kwargs)
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout_sec)
-    except subprocess.TimeoutExpired:
-        _terminate_process_tree(proc)
-        _drain_and_close_after_timeout(proc)
-        raise
-    return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
+
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as stdout:
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as stderr:
+            proc = subprocess.Popen(argv, stdout=stdout, stderr=stderr, **popen_kwargs)
+            try:
+                proc.wait(timeout=timeout_sec)
+            except subprocess.TimeoutExpired:
+                _terminate_process_tree(proc)
+                try:
+                    proc.wait(timeout=KILL_WAIT_SEC)
+                except subprocess.TimeoutExpired:
+                    pass
+                raise
+            stdout.seek(0)
+            stderr.seek(0)
+            return subprocess.CompletedProcess(argv, proc.returncode, stdout.read(), stderr.read())
 
 
-def _probe_version(executable: str) -> Optional[str]:
+def _probe_version(executable: str, cwd: str) -> Optional[str]:
     """Best-effort first non-empty line of ``<tool> --version`` (10 s)."""
     try:
-        proc = _run_process(_exec_argv(executable, ["--version"]), None, VERSION_TIMEOUT_SEC)
+        proc = _run_process(_exec_argv(executable, ["--version"]), cwd, VERSION_TIMEOUT_SEC)
     except (subprocess.TimeoutExpired, OSError):
         return None
     text = (proc.stdout or "") + "\n" + (proc.stderr or "")
@@ -644,7 +652,7 @@ def build_lean_check(args: Dict[str, Any]) -> str:
             base_argv = [lake_exe, "build"]
         probe_exe = lake_exe
 
-    version = _probe_version(probe_exe) or "(version unavailable)"
+    version = _probe_version(probe_exe, cwd) or "(version unavailable)"
     run_argv = _exec_argv(base_argv[0], base_argv[1:])
 
     started = time.monotonic()
