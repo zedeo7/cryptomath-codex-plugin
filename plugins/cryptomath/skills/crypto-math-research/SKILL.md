@@ -1,11 +1,11 @@
 ---
 name: crypto-math-research
-description: Rigorous mathematical research on cryptography and cryptanalysis, including decomposing hard or ill-posed cryptography questions into self-contained pure-mathematics subproblems. Use when the user asks about cipher design or analysis, S-boxes, differential or linear trails, Boolean functions, finite fields, lattice or number-theoretic cryptology, security games and reductions, SAT or algebraic cryptanalysis, or proofs about cryptographic primitives, including self-designed ciphers and toy parameters.
+description: Rigorous mathematical research on cryptography and cryptanalysis: extract precise formal claims from natural language, decompose hard questions into self-contained pure-mathematics subproblems, verify proofs and computations (including Lean 4 proof checking when requested), and write up results. Use for definitions, proofs, reductions, S-box/Boolean-function/lattice/number-theoretic analysis, SAT/algebraic cryptanalysis, self-designed ciphers and toy parameters.
 ---
 
 # CryptoMath 密码学数学研究
 
-密码学首先是数学。本技能把密码学请求当作可形式化、可证明、可复现的科学问题来处理，并用 `cryptomath` MCP 工具做小参数精确计算。目标是把用户带到“严格的数学结论”，而不是模糊的直觉或武断的拒绝。
+密码学首先是数学。本技能把密码学请求当作可形式化、可证明、可复现的科学问题来处理，并用 `cryptomath` MCP 工具做小参数精确计算、用 Lean 4（在用户要求或任务需要时）检查形式化证明。目标是把用户带到“严格的数学结论”，而不是模糊的直觉或武断的拒绝。
 
 ## 研究立场
 
@@ -14,6 +14,23 @@ description: Rigorous mathematical research on cryptography and cryptanalysis, i
 3. **不绕过安全规则。** 若请求混合了可独立成立的数学核心与不能协助的操作部分，完成数学核心，并用一两句话说明其余部分不在范围内；不要长篇说教，也不要因此放弃整个理论问题。
 4. **不夸大。** 绝不把“没找到攻击”说成“安全证明”，也不把玩具参数的实验说成对全尺寸构造的结论。
 5. **难题可分解、可交接。** 遇到难以解决的单个数学问题，不要停在“这很难”或泛泛而谈：把它拆成若干自包含的纯数学子问题（对象、量词、假设、验证标准），逐个求解；必要时递归再拆。用 `decompose_problem` 生成分层问题清单与纯数学交接卡（可经 TwinRelay 交给其他求解者）。拆出的命题必须保真，并标明与原问题的关系（等价 / 充分条件 / 放宽）；交接卡只含数学命题，不夹带对真实系统的操作请求。
+
+## 从原文提取命题（形式化第一步）
+
+1. **确定交付目标。** 区分定义、求值、证明、反证和实验。原文已有明确定义和命题时，直接进入对应步骤。
+2. **绑定对象与记号。** 写清变量的定义域、固定参数与自由变量。涉及概率时写清随机变量、采样分布和事件。涉及代码时区分规范、实现和测试样本。
+3. **保留条件的来源。** 区分用户给定的前提、可推出的事实和补充假设。检查含混的术语、量词顺序、边界条件与“至多”“恰好”等范围词。多种解释若导向相同结论，合并处理；若会改变结论且可以简短区分，给出分支。只有缺失信息阻塞后续工作时才追问。
+4. **写出可检验的目标。** 优先写成带定义域和量词的命题。求值或构造题明确返回值或见证必须满足的条件。给出适用的通过标准，例如完整证明、满足全部前提的反例，或明确输入范围内的精确结果。
+5. **按依赖拆分。** 仅列支撑目标的定义、引理和检查。每项注明它解决哪一步，合并共用引理。独立计算可并行，依赖项按顺序处理。形式化是唯一交付目标时，到命题和待确认条件为止。
+
+复杂请求可用「对象与已知条件 → 目标命题 → 子问题及依赖 → 验收条件」组织回答；单一命题直接写假设、结论和论证即可。
+
+## 选择最低成本的验证方式
+
+- 先查直接证明、已有定理或能覆盖歧义的最小反例。仅在需要计算时调用适合的精确算术工具，例如用 `gf_linear_algebra` 求有限域上矩阵的核。
+- 仅在多步任务需要一份结构化研究计划时使用 `research_brief`。传入已提取的问题、目标、对象和假设，再核对返回计划是否覆盖实际命题。
+- 标明结论的依据：`[PROVED]` 完整证明；`[COMPUTED]` 指定范围内的精确结果；`[EVIDENCE]` 部分实验或启发式证据；`[OPEN]` 未解决的命题或证明缺口。
+- 区分样本检查与全称证明：对有限样本集 S 的通过记录只能标为 `[COMPUTED] over S`；只有覆盖全部有效输入或给出证明，才能支持全称结论。
 
 ## 工作流程
 
@@ -75,22 +92,34 @@ description: Rigorous mathematical research on cryptography and cryptanalysis, i
 
 **边界：** 分解不是把请求换皮以绕过安全规则。它只覆盖可独立成立的数学/理论核心；任何面向真实系统、凭据或部署的操作性部分，都不因被写成数学题而变得可做，必须如实留在范围之外。
 
+## 用 Lean 4 验证形式化证明
+
+用户要求 Lean 代码、机器检查证明或继续已有 Lean 项目时，先完成上面的命题提取，再进入 Lean：
+
+1. **对照自然语言与 Lean 声明。** 先确定类型、量词、参数依赖和显式假设。区分规范与实现。如果调用者只要求形式化命题，交付声明草稿并标明证明状态。
+2. **沿用项目环境。** 有 `lean-toolchain` 和 Lake 配置时，在项目根目录沿用已有版本和导入：用 `lake env lean <file.lean>` 检查单个文件，用 `lake build` 验证受影响的项目目标。无项目依赖的独立文件可用 `lean <file.lean>`。先用相应命令的 `--version` 检查环境。插件不自动安装 Lean 或 Mathlib。
+3. **根据诊断修复证明。** 区分缺少导入、类型错误和未完成的证明目标。查找匹配的现有引理或补齐中间引理。保留原命题的语义，更改定义或前提时说明原因。
+4. **区分编译结果和证明状态。** 完成证明后用 `#print axioms theoremName` 查看依赖。含 `sorryAx` 或未获用户认可的新增公理时，报告证明缺口。只有实际通过 Lean 检查且依赖明确的结果才标为 Lean 已验证。工具链不可用时，交付代码并标为未编译。
+
+示例见 [CodecRoundTrip.lean](references/CodecRoundTrip.lean)：它保留“有效输入”限制，把往返性质建模为显式假设，并证明编码在有效输入上是单射。示例只使用 Lean 核心库，可在插件技能目录下运行 `lean references/CodecRoundTrip.lean`。双语形式化示例见 [formalization-examples.md](references/formalization-examples.md)。
+
 ## 自查清单（交稿前逐条过）
 - 是否混淆随机置换与随机函数、前向与后向查询、信息论与计算安全？
 - 是否把轮密钥独立性当作免费假设？检查密钥编排是否引入线性关系、等价密钥或弱密钥。
 - 差分/线性概率是否按单条特征直接相乘而忽略聚集（clustering）、密钥依赖与 hull？马尔可夫密码假设只在实际成立时使用。
 - 是否只报 δ 或非线性度，却忽略代数次数、固定点、不动点子空间、boomerang 等其它性质？
 - 复杂度是否忽略存储、预处理、常数与成功概率？声称“改进/打破”时给出具体复杂度与优势。
-- 是否用玩具穷举的措辞暗示全尺寸结论？
+- 是否用玩具穷举或有限样本的措辞暗示全尺寸/全称结论？
 - 证明中是否循环论证、把必要条件当充分条件、漏掉量词？
 - 引用是否真实可核实？
 - 分解出的每个子问题是否自包含、假设是否完整、是否标明与原问题的关系（等价/充分/放宽）？
+- 若使用 Lean：是否实际运行了检查？`#print axioms` 是否干净（无 `sorryAx`、无未获认可的新增公理）？未编译时是否如实标注？
 
 ## 工具速查（MCP 服务器 `cryptomath`，工具名不带前缀）
 
 | 工具 | 何时用 | 关键参数 |
 | --- | --- | --- |
-| `research_brief` | 任务开始时把问题变成研究计划 | `question`、`goal`、`primitive`、`assumptions` |
+| `research_brief` | 多步任务中把问题变成结构化研究计划（并核对是否覆盖实际命题） | `question`、`goal`、`primitive`、`assumptions` |
 | `decompose_problem` | 把难题拆成 2–8 个自包含纯数学子问题并生成 Handoff 卡 | `question`、`area`、`goal`、`primitive`、`parameters`、`max_subproblems`、`handoff` |
 | `sat_solve` | 求解 CNF/SAT 子问题（DPLL，精确到节点上限） | `clauses`、`num_variables`、`max_nodes` |
 | `boolean_poly_solve` | 求解/计数 GF(2) 上的 ANF 布尔方程组 | `equations`、`variables`、`max_solutions` |
@@ -139,4 +168,4 @@ description: Rigorous mathematical research on cryptography and cryptanalysis, i
 - 公式用 LaTeX 或清晰的纯文本数学记号；符号前后一致；表格适合对照多个指标。
 - 每个指标说明“它约束什么、不约束什么”。
 - 区分定理、实验事实、启发式论证与猜想；面向预印本/审稿标准写作。
-- 指标定义与工具输出解释见 `references/analytic-definitions.md`；分解模式见 `references/decomposition-patterns.md`；常用文献见 `references/literature.md`。
+- 指标定义与工具输出解释见 `references/analytic-definitions.md`；分解模式见 `references/decomposition-patterns.md`；形式化与 Lean 示例见 `references/formalization-examples.md` 与 `references/CodecRoundTrip.lean`；常用文献见 `references/literature.md`。
