@@ -13,9 +13,16 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import re
 import sys
 from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
+
+_SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SERVER_DIR not in sys.path:
+    sys.path.insert(0, _SERVER_DIR)
+import decompose_data  # noqa: E402  (local module next to this file)
 
 SERVER_NAME = "cryptomath"
 SERVER_VERSION = "1.0.0"
@@ -1138,6 +1145,305 @@ def tool_lattice_lll(args: Dict[str, Any]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Pure-math decomposition
+# ---------------------------------------------------------------------------
+
+def tool_decompose_problem(args: Dict[str, Any]) -> str:
+    try:
+        return decompose_data.build_decomposition(args)
+    except ValueError as exc:
+        raise ToolError(str(exc))
+
+
+# ---------------------------------------------------------------------------
+# SAT solver (DPLL with unit propagation, bitset-based, exact up to a node limit)
+# ---------------------------------------------------------------------------
+
+def tool_sat_solve(args: Dict[str, Any]) -> str:
+    raw = args.get("clauses")
+    if not isinstance(raw, list):
+        raise ToolError("'clauses' must be an array of clauses; each clause is an array of non-zero integers (DIMACS literal convention)")
+    if len(raw) > 4096:
+        raise ToolError("too many clauses (max 4096)")
+    n = args.get("num_variables")
+    if n is None:
+        max_lit = 0
+        for cl in raw:
+            if isinstance(cl, list):
+                for lit in cl:
+                    if _is_int(lit):
+                        max_lit = max(max_lit, abs(lit))
+        n = max(1, max_lit)  # an empty clause is UNSAT even when no variables appear
+    n = _as_int(n, "num_variables")
+    if n < 1 or n > 64:
+        raise ToolError("num_variables must be between 1 and 64")
+    clauses: List[Tuple[int, int]] = []
+    empty_clause = False
+    for ci, cl in enumerate(raw):
+        if not isinstance(cl, list):
+            raise ToolError("clauses[%d] must be an array of literals" % ci)
+        if not cl:
+            empty_clause = True
+            continue
+        pos = 0
+        neg = 0
+        for lit in cl:
+            lit = _as_int(lit, "clauses[%d] literal" % ci)
+            if lit == 0 or abs(lit) > n:
+                raise ToolError("clauses[%d] contains literal %d outside [-%d, -1] U [1, %d]" % (ci, lit, n, n))
+            if lit > 0:
+                pos |= 1 << (lit - 1)
+            else:
+                neg |= 1 << (-lit - 1)
+        clauses.append((pos, neg))
+    max_nodes = _as_int(args.get("max_nodes", 200000), "max_nodes")
+    if max_nodes < 1 or max_nodes > 2000000:
+        raise ToolError("max_nodes must be between 1 and 2000000")
+    header = "# SAT solver (DPLL with unit propagation)\n\n- variables: %d; clauses given: %d" % (n, len(raw))
+    if empty_clause:
+        return header + "\n- result: UNSATISFIABLE (an empty clause is present)"
+    all_mask = (1 << n) - 1
+    stats = {"nodes": 0, "decisions": 0, "propagations": 0}
+    aborted = [False]
+
+    def propagate(tmask: int, fmask: int) -> Optional[Tuple[int, int]]:
+        while True:
+            changed = False
+            for pos, neg in clauses:
+                if (pos & tmask) or (neg & fmask):
+                    continue
+                un = (pos | neg) & ~(tmask | fmask)
+                if un == 0:
+                    return None
+                if (un & (un - 1)) == 0:
+                    if pos & un:
+                        tmask |= un
+                    else:
+                        fmask |= un
+                    stats["propagations"] += 1
+                    changed = True
+                    break
+            if not changed:
+                return tmask, fmask
+
+    def solve(tmask: int, fmask: int) -> Optional[Tuple[int, int]]:
+        if aborted[0]:
+            return None
+        stats["nodes"] += 1
+        if stats["nodes"] > max_nodes:
+            aborted[0] = True
+            return None
+        prop = propagate(tmask, fmask)
+        if prop is None:
+            return None
+        tmask, fmask = prop
+        assigned = tmask | fmask
+        if assigned == all_mask:
+            return tmask, fmask
+        # Fail-first: branch on a variable from a shortest still-unsatisfied clause.
+        best = 0
+        best_w = None
+        for pos, neg in clauses:
+            if (pos & tmask) or (neg & fmask):
+                continue
+            un = (pos | neg) & ~assigned
+            if not un:
+                return None
+            w = _popcount(un)
+            if best_w is None or w < best_w:
+                best_w = w
+                best = un
+                if w == 1:
+                    break
+        if best == 0:
+            best = all_mask & ~assigned
+        bit = best & -best
+        stats["decisions"] += 1
+        result = solve(tmask | bit, fmask)
+        if aborted[0]:
+            return None
+        if result is not None:
+            return result
+        return solve(tmask, fmask | bit)
+
+    model = solve(0, 0)
+    if aborted[0]:
+        raise ToolError("SAT search exceeded max_nodes=%d before deciding the instance; result unknown. Use a smaller instance or raise max_nodes." % max_nodes)
+    lines = [header]
+    if model is None:
+        lines.append("- result: UNSATISFIABLE")
+        lines.append("- the complete search tree was exhausted within the node limit (no satisfying assignment exists)")
+    else:
+        tmask, fmask = model
+        true_vars = [v for v in range(1, n + 1) if tmask & (1 << (v - 1))]
+        false_vars = [v for v in range(1, n + 1) if fmask & (1 << (v - 1))]
+        lines.append("- result: SATISFIABLE")
+        lines.append("- assignment: true = {%s}; false = {%s}" % (", ".join("x%d" % v for v in true_vars), ", ".join("x%d" % v for v in false_vars)))
+        ok = True
+        for pos, neg in clauses:
+            if not ((pos & tmask) or (neg & fmask)):
+                ok = False
+                break
+        lines.append("- verification against all clauses: %s" % ("passed" if ok else "FAILED"))
+    lines.append("- search statistics: nodes=%d, decisions=%d, unit propagations=%d" % (stats["nodes"], stats["decisions"], stats["propagations"]))
+    lines += [
+        "",
+        "Literal convention: +v means x_v is true, -v means x_v is false (DIMACS). SAT comes with a model; UNSAT means the whole search tree was exhausted within the node limit.",
+    ]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Boolean polynomial systems (ANF over GF(2)), exact counting for n <= 16
+# ---------------------------------------------------------------------------
+
+_VAR_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _parse_anf_monomials(text: str, eq_index: int, var_index: Dict[str, int]) -> set:
+    if not isinstance(text, str) or not text.strip():
+        raise ToolError("equation %d must be a non-empty string" % eq_index)
+    if len(text) > 2000:
+        raise ToolError("equation %d is too long (max 2000 characters)" % eq_index)
+    s = text.replace(" ", "").replace("**", "^").replace("^", "+").replace("\u2295", "+")
+    monomials = set()
+    for term in s.split("+"):
+        if term == "":
+            raise ToolError("equation %d has an empty term" % eq_index)
+        if term == "0":
+            continue
+        if term == "1":
+            mono: frozenset = frozenset()
+        else:
+            idxs = []
+            for fac in term.split("*"):
+                if fac not in var_index:
+                    raise ToolError("equation %d uses unknown token '%s' (declared variables: %s)" % (eq_index, fac, ", ".join(var_index.keys())))
+                idxs.append(var_index[fac])
+            mono = frozenset(idxs)  # x*x = x (Boolean ring idempotence)
+        if mono in monomials:
+            monomials.remove(mono)
+        else:
+            monomials.add(mono)
+    return monomials
+
+
+def _monomial_text(mono: frozenset, variables: List[str]) -> str:
+    if not mono:
+        return "1"
+    return "*".join(variables[i] for i in sorted(mono))
+
+
+def tool_boolean_poly_solve(args: Dict[str, Any]) -> str:
+    equations = args.get("equations")
+    if not isinstance(equations, list) or not equations:
+        raise ToolError("'equations' must be a non-empty array of ANF strings, e.g. ['x0*x1 + x2', 'x0 + 1']")
+    if len(equations) > 64:
+        raise ToolError("too many equations (max 64)")
+    if not all(isinstance(e, str) for e in equations):
+        raise ToolError("every equation must be a string")
+    variables = args.get("variables")
+    if variables is None:
+        inferred: List[str] = []
+        for eq in equations:
+            for tok in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", eq):
+                if tok not in inferred:
+                    inferred.append(tok)
+        variables = inferred  # may stay empty for constant-only equations
+    if not isinstance(variables, list) or not all(isinstance(v, str) and v for v in variables):
+        raise ToolError("'variables' must be an array of variable names")
+    if any(not _VAR_NAME_RE.match(v) for v in variables):
+        raise ToolError("variable names must match [A-Za-z_][A-Za-z0-9_]*")
+    if len(set(variables)) != len(variables):
+        raise ToolError("variable names must be unique")
+    if len(variables) > 16:
+        raise ToolError("at most 16 variables are supported for exhaustive solution counting")
+    n = len(variables)
+    var_index = {name: i for i, name in enumerate(variables)}
+    eq_monos = [_parse_anf_monomials(eq, i, var_index) for i, eq in enumerate(equations)]
+    all_monos: List[frozenset] = []
+    mono_index: Dict[frozenset, int] = {}
+    for ms in eq_monos:
+        for mono in ms:
+            if mono not in mono_index:
+                mono_index[mono] = len(all_monos)
+                all_monos.append(mono)
+    rows: List[int] = []
+    for ms in eq_monos:
+        row = 0
+        for mono in ms:
+            row |= 1 << mono_index[mono]
+        rows.append(row)
+    const_bit = (1 << mono_index[frozenset()]) if frozenset() in mono_index else 0
+    basis: Dict[int, int] = {}
+    independent: List[int] = []
+    for row in rows:
+        x = row
+        while x:
+            pb = x & -x
+            if pb in basis:
+                x ^= basis[pb]
+            else:
+                basis[pb] = x
+                independent.append(x)
+                break
+    inconsistent = any(x == const_bit for x in independent) if const_bit else False
+
+    mono_masks: List[int] = []
+    for mono in all_monos:
+        m = 0
+        for vi in mono:
+            m |= 1 << vi
+        mono_masks.append(m)
+    term_lists: List[List[int]] = []
+    for row in independent:
+        terms = [j for j in range(len(all_monos)) if (row >> j) & 1]
+        term_lists.append(terms)
+    max_solutions = _as_int(args.get("max_solutions", 8), "max_solutions")
+    if max_solutions < 1 or max_solutions > 256:
+        raise ToolError("max_solutions must be between 1 and 256")
+    solution_count = 0
+    solutions: List[int] = []
+    if not inconsistent:
+        for assign in range(1 << n):
+            ok = True
+            for terms in term_lists:
+                acc = 0
+                for j in terms:
+                    if (assign & mono_masks[j]) == mono_masks[j]:
+                        acc ^= 1
+                if acc:
+                    ok = False
+                    break
+            if ok:
+                solution_count += 1
+                if len(solutions) < max_solutions:
+                    solutions.append(assign)
+
+    lines = ["# Boolean polynomial system over GF(2) (ANF)", ""]
+    lines.append("- variables (n = %d): %s" % (n, ", ".join(variables) if variables else "(none)"))
+    lines.append("- input equations: %d; independent equations after GF(2) row reduction: %d" % (len(equations), len(independent)))
+    lines.append("- reduced system (each line is an equation 'expression = 0'):")
+    for row in independent:
+        terms = [_monomial_text(all_monos[j], variables) for j in range(len(all_monos)) if (row >> j) & 1]
+        lines.append("    " + " + ".join(terms) + " = 0")
+    if inconsistent:
+        lines.append("- reduction derived the equation 1 = 0")
+    lines.append("- solution count over {0,1}^%d: %d (%s)" % (n, solution_count, "0 -> UNSATISFIABLE" if solution_count == 0 else "SATISFIABLE"))
+    if solutions:
+        lines.append("- first %d solution(s), as sets of true variables:" % len(solutions))
+        for assign in solutions:
+            true_vars = [variables[i] for i in range(n) if assign & (1 << i)]
+            lines.append("    {%s}" % ", ".join(true_vars))
+    lines += [
+        "",
+        "Conventions: '*' is AND, '+' is XOR (also accepted: '^'), '1' is the constant one; x*x = x. Equations are read as expression = 0.",
+        "The count is exact and exhaustive over all 2^n assignments (n <= 16).",
+    ]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
 # about
 # ---------------------------------------------------------------------------
 
@@ -1147,6 +1453,9 @@ def tool_about(args: Dict[str, Any]) -> str:
         "",
         "Tools (all local, deterministic, dependency-free Python):",
         "- research_brief: structure a cryptography question into a formal research plan.",
+        "- decompose_problem: split a question into 2-8 self-contained pure-math subproblems selected from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general), with a lifting plan and optional handoff prompts.",
+        "- sat_solve: exact DPLL SAT solver for CNF with unit propagation (<= 64 variables, <= 4096 clauses, explicit node limit).",
+        "- boolean_poly_solve: exact solution counting for Boolean polynomial systems in ANF over GF(2) (<= 16 variables), with linear row reduction of equations.",
         "- sbox_analysis: bijectivity, cycle structure, DDT, LAT, differential uniformity, linearity, nonlinearity, algebraic degree (n <= 8 bits).",
         "- boolean_analysis: ANF, algebraic degree, Walsh spectrum, nonlinearity, correlation immunity, resiliency, bent (n <= 8).",
         "- gf2_poly: add/mul/divmod/mod/gcd/egcd/powmod/mulmod/inv in GF(2)[x].",
@@ -1250,6 +1559,36 @@ TOOL_SPECS = [
         }, ["basis"]),
     },
     {
+        "name": "decompose_problem",
+        "description": "Split a cryptography research question into 2-8 self-contained pure-mathematics subproblems chosen from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested cryptomath tools; the output also includes a lifting plan back to the original question and optional self-contained handoff prompts for another mathematical solver. Use when a question is stuck, broad, or needs to be recast as precise math.",
+        "inputSchema": _schema({
+            "question": {"type": "string", "description": "The research question or stuck subproblem (max 6000 characters)."},
+            "area": {"type": "string", "enum": ["auto", "symmetric", "algebra", "hash_mac", "public_key", "protocol", "side_channel", "general"], "description": "Template area; 'auto' detects it from keywords."},
+            "goal": {"type": "string", "enum": ["formalize", "prove", "disprove", "compute", "construct", "bound", "explore"], "description": "What kind of mathematical output is requested (default explore)."},
+            "primitive": {"type": "string", "description": "Optional object under study (exact primitive/construction), copied into the handoff cards."},
+            "parameters": {"type": "object", "description": "Named parameter values, copied into the handoff cards."},
+            "max_subproblems": {"type": "integer", "minimum": 2, "maximum": 8, "default": 5},
+            "handoff": {"type": "boolean", "default": True, "description": "If true, append self-contained pure-math handoff prompts."},
+        }, ["question"]),
+    },
+    {
+        "name": "sat_solve",
+        "description": "Solve a CNF SAT instance exactly with DPLL + unit propagation (deterministic). Literals use DIMACS integers (+v true, -v false). Returns SAT with a verified model, UNSAT after exhausting the search tree, or an explicit 'unknown' error if the node limit is exceeded. Limits: 64 variables, 4096 clauses, default 200000 nodes.",
+        "inputSchema": _schema({
+            "num_variables": {"type": "integer", "minimum": 1, "maximum": 64, "description": "Number of variables (inferred from the largest literal if omitted)."},
+            "clauses": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}, "description": "CNF clauses as arrays of signed variable indices, e.g. [[1, -2], [2, 3]]."},
+            "max_nodes": {"type": "integer", "minimum": 1, "maximum": 2000000, "default": 200000},
+        }, ["clauses"]),
+    },
+    {
+        "name": "boolean_poly_solve",
+        "description": "Solve a system of Boolean polynomial equations in algebraic normal form (ANF) over GF(2), exactly. Each equation is a string like 'x0*x1 + x2 + 1' read as expression = 0 ('+' is XOR, '*' is AND, x*x = x). The system is row-reduced GF(2)-linearly in the monomials; all solutions over {0,1}^n are then counted exhaustively (n <= 16) and the first solutions are returned. Reports UNSAT if reduction derives 1 = 0.",
+        "inputSchema": _schema({
+            "equations": {"type": "array", "items": {"type": "string"}, "description": "ANF equations, each read as expression = 0, e.g. ['x0*x1 + x2', 'x0 + x2 + 1']."},
+            "variables": {"type": "array", "items": {"type": "string"}, "description": "Optional ordered variable names; inferred from the equations if omitted."},
+            "max_solutions": {"type": "integer", "minimum": 1, "maximum": 256, "default": 8},
+        }, ["equations"]),
+    },    {
         "name": "about",
         "description": "List the CryptoMath tools, their mathematical scope, and parameter limits.",
         "inputSchema": _schema({}),
@@ -1258,6 +1597,9 @@ TOOL_SPECS = [
 
 TOOLS = {
     "research_brief": tool_research_brief,
+    "decompose_problem": tool_decompose_problem,
+    "sat_solve": tool_sat_solve,
+    "boolean_poly_solve": tool_boolean_poly_solve,
     "sbox_analysis": tool_sbox_analysis,
     "boolean_analysis": tool_boolean_analysis,
     "gf2_poly": tool_gf2_poly,

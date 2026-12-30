@@ -2,11 +2,16 @@
 
 English | [简体中文](#简体中文)
 
-> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, prove, run exact toy-scale experiments, and write up results.
+> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.1.0.**
 
-**Scope note.** CryptoMath is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading), and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own.
+**Scope note.** CryptoMath is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading) and a pure-math decomposition protocol for hard or ill-posed questions, and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own. Decomposition is a faithfulness tool, not a disguise: handoff cards contain only mathematical statements and assumptions, and an operational request does not become permitted merely by being rewritten as mathematics.
 
----
+## What's new in 1.1.0
+
+- **`decompose_problem`** turns a hard or stuck cryptography question into 2–8 self-contained pure-mathematics subproblems from area templates (symmetric primitives, algebra/SAT, hash/MAC, public-key/lattice, protocol, side-channel theory, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested `cryptomath` tools. The output includes a lifting plan back to the original claim and self-contained **handoff prompts** that can be sent to another mathematical solver (for example through TwinRelay to Codex). If a subproblem is still hard, call the tool on that subproblem again.
+- **`sat_solve`** — exact DPLL SAT solver with unit propagation over CNF (≤ 64 variables, ≤ 4096 clauses, explicit node limit; returns SAT + verified model, UNSAT, or an explicit unknown/limit error).
+- **`boolean_poly_solve`** — exact solver for Boolean polynomial systems in ANF over GF(2) (≤ 16 variables): GF(2) linear row reduction of the equations, exact solution count, first solutions, and UNSAT detection when reduction derives 1 = 0.
+- **Skill and references** — the `crypto-math-research` skill now includes a decomposition protocol (faithfulness labels, recursive splitting, lifting, handoff rules) and a new `references/decomposition-patterns.md` with mapping tables and worked examples (S-box, differential trails, HMAC/PRF reduction, lattice SVP, fixed-permutation Even–Mansour).
 
 ## Repository layout
 
@@ -15,14 +20,15 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # local marketplace: cryptomath-local
 ├─ .github/workflows/tests.yml               # CI: unit + MCP protocol tests
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex plugin manifest
+│  ├─ plugin.json                            # Codex plugin manifest (v1.1.0)
 │  ├─ mcp.json                               # registers the cryptomath MCP server
 │  ├─ assets/cryptomath.svg                  # icon
 │  ├─ server/cryptomath_mcp.py               # MCP server (stdlib only, Python 3.9+)
+│  ├─ server/decompose_data.py               # pure-math decomposition templates
 │  └─ skills/crypto-math-research/
-│     ├─ SKILL.md                            # the research skill
-│     └─ references/                         # metric definitions, literature anchors
-├─ tests/test_cryptomath_mcp.py              # 26 unit + MCP protocol tests
+│     ├─ SKILL.md                            # the research skill + decomposition protocol
+│     └─ references/                         # metric definitions, decomposition patterns, literature
+├─ tests/test_cryptomath_mcp.py              # 36 unit + MCP protocol tests
 ├─ README.md                                 # this bilingual README
 └─ .gitignore
 ```
@@ -47,8 +53,10 @@ codex plugin list
 Expect a line like:
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.0.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.1.0  .../plugins/cryptomath
 ```
+
+After updating an already installed copy, run `codex plugin add cryptomath@cryptomath-local` again (or remove and re-add it) so the cache is refreshed, then restart Codex Desktop / open a new session.
 
 Uninstall:
 
@@ -62,7 +70,9 @@ codex plugin marketplace remove cryptomath-local   # optional
 Ask in natural language. Examples:
 
 - "Use CryptoMath to analyze this 4-bit S-box: differential uniformity, linearity, nonlinearity, and algebraic degree. Explain what these metrics do and do not guarantee."
-- "Formalize 'this 4-round SPN has no differential characteristic with probability above 2^-6'. First check whether it is falsifiable, then try to prove it or find a counterexample."
+- "I am stuck on this proof. Decompose it into self-contained pure-mathematics subproblems, give each one a handoff prompt, and tell me how the results lift back to the original claim."
+- "Formalize 'this 4-round SPN has no differential characteristic with probability above 2^-6', encode the existence question as a small SAT instance, and check it."
+- "Solve this system over GF(2), count all solutions, and tell me whether it is UNSAT."
 - "Invert 0x53 in the AES field and give a hand-checkable derivation."
 - "Compute the kernel and invariant subspaces of this linear layer over GF(2)."
 - "LLL-reduce this small integer basis and explain what the output basis means and does not mean."
@@ -76,6 +86,9 @@ All computation is local and deterministic. The server does not use the network 
 | Tool | What it does | Limits |
 | --- | --- | --- |
 | `research_brief` | Turn a loose question into a structured research brief: restatement, object, assumptions, claim type, proof/counterexample and experiment plan, deliverables, evidence labels | question ≤ 8000 chars |
+| `decompose_problem` | Split a question into 2–8 self-contained pure-math subproblems (area templates: symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general) + lifting plan + optional handoff prompts | question ≤ 6000 chars; 2–8 subproblems; max 8 |
+| `sat_solve` | Exact DPLL SAT solver with unit propagation; returns SAT + verified model, UNSAT after exhausting the tree, or explicit unknown if the node limit is hit | ≤ 64 variables, ≤ 4096 clauses, ≤ 2,000,000 nodes (default 200,000) |
+| `boolean_poly_solve` | Solve ANF Boolean systems over GF(2): row-reduce equations over GF(2), count all solutions, return first solutions, detect 1 = 0 | ≤ 16 variables, ≤ 64 equations, ≤ 256 reported solutions |
 | `sbox_analysis` | Bijectivity, fixed points, cycle structure, DDT, differential uniformity δ, LAT, linearity, nonlinearity, coordinate algebraic degrees, inverse degree; optional full DDT/LAT | n ≤ 8 bits (table length 4–256) |
 | `boolean_analysis` | Weight, balance, ANF, algebraic degree, Walsh spectrum, nonlinearity, correlation immunity order, resiliency, bentness | n ≤ 8 variables |
 | `gf2_poly` | `add`, `mul`, `divmod`, `mod`, `gcd`, `egcd`, `powmod`, `mulmod`, `inv` in GF(2)[x]; polynomials as strings, coefficient arrays, or bitmasks | ≤ 1024 bits |
@@ -83,6 +96,34 @@ All computation is local and deterministic. The server does not use the network 
 | `gf_linear_algebra` | RREF, rank, determinant, inverse, nullspace, and linear-system solving (particular solution + nullspace) over F_p | ≤ 64×64; p prime, ≤ 64 bits, default 2 |
 | `lattice_lll` | LLL reduction with exact-rational Gram–Schmidt and the Lovász condition (default δ = 0.75); reports exact determinant check | ≤ 16 rows/columns, entries ≤ 64 bits |
 | `about` | Lists the tools and their limits | — |
+
+### Example tool calls
+
+```json
+{"name":"decompose_problem","arguments":{"question":"Prove this protocol reduction and the game-hop bound","goal":"prove","area":"auto","handoff":true,"max_subproblems":5}}
+```
+
+```json
+{"name":"boolean_poly_solve","arguments":{"equations":["x0*x1 + x2","x0 + x2 + 1"],"variables":["x0","x1","x2"]}}
+```
+
+```json
+{"name":"sat_solve","arguments":{"clauses":[[1,2],[-1,-2]],"num_variables":2}}
+```
+
+## Decomposing hard questions into pure mathematics
+
+`decompose_problem` and the skill implement this protocol:
+
+1. **Keep the original claim** — write the exact claim C (objects, quantifiers, parameters, randomness model, success criterion) and record which parts are operational and outside the mathematics.
+2. **Strip the shell** — replace the primitive/protocol/implementation by explicit mathematical objects: finite fields, permutations, Boolean functions, equation systems, lattices, groups, graphs, distributions, SAT/CNF.
+3. **Generate 2–8 self-contained subproblems**, ordered by dependency. Each has definitions, statement (∀/∃, ranges), assumptions (independence, random permutation, key exposure), method and acceptance criteria, and a relation label: **equivalent**, **sufficient** (one-way inner reduction), or **relaxation/strengthening**.
+4. **Solve and verify each subproblem** — proof, explicit counterexample, or exact computation with stated parameters; label results `[PROVED]`, `[COMPUTED]`, `[EVIDENCE]`, or `[OPEN]`.
+5. **Split recursively** — if a subproblem is still hard, call `decompose_problem` on that subproblem (pass existing assumptions in `primitive`/`parameters`) until every branch is proved, exhaustively checked, or explicitly open.
+6. **Lift back** — combine the sub-results in dependency order and state what is solved, what is conditional, and what remains uncovered.
+7. **Hand off** — each handoff prompt is a self-contained pure-math problem with all assumptions. Send it as-is to another solver; never drop hypotheses or weaken the claim silently.
+
+Faithfulness rules are essential: a relaxation's impossibility can imply impossibility for the original problem, but a relaxation's success does not prove the original claim; a strengthening's success proves the original, but its failure proves nothing. The handoff cards contain only mathematics—no operational context.
 
 ## How the skill guides Codex
 
@@ -92,14 +133,16 @@ All computation is local and deterministic. The server does not use the network 
 4. **Prove or disprove** — direct proof, boundary cases, small-parameter counterexamples; mark gaps `[OPEN]`; no circular reasoning.
 5. **Toy experiments** — exact small-parameter computation with evidence labels `[PROVED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`; state the limits of toy evidence.
 6. **Literature and bounds** — position the construction relative to known results; never invent citations.
-7. **Deliverable template** — question & definitions / model & assumptions / claim / proof or disproof / reproducible experiments / discussion & open problems.
+7. **Decompose when stuck** — the protocol above; no "this is hard" stopping point.
+8. **Deliverable template** — question & definitions / model & assumptions / claim / proof or disproof / reproducible experiments / discussion & open problems.
 
 ## Design trade-offs
 
-- **Exact arithmetic first** — S-box, Boolean-function, linear-algebra, LLL, and polynomial computations use integers or rationals; LLL Gram–Schmidt uses `fractions.Fraction`.
-- **Reproducible outputs** — include inputs, parameters, definitions, and self-checks (LLL determinant, AES-field inverse, linear-system particular solution and nullspace).
-- **Explicit limits** — a metric describes only the given lookup table, not the security of a whole cipher; LLL does not solve SVP/CVP in general; factoring/discrete log are toy-scale only.
-- **Safety boundary** — parameter sizes are explicitly capped and nothing targets real systems, networks, credentials, or deployed attacks.
+- **Exact arithmetic first** — S-box, Boolean-function, linear-algebra, LLL, SAT, Boolean-polynomial, and polynomial computations use integers or rationals; LLL Gram–Schmidt uses `fractions.Fraction`.
+- **Faithful decomposition** — subproblems carry explicit assumptions and a relation label to the original claim; handoff prompts are self-contained and purely mathematical.
+- **Reproducible outputs** — include inputs, parameters, definitions, and self-checks (LLL determinant, AES-field inverse, linear-system particular solution and nullspace, SAT model verification against all clauses).
+- **Explicit limits** — a metric describes only the given lookup table, not the security of a whole cipher; LLL does not solve SVP/CVP in general; factoring/discrete log are toy-scale only; SAT/Boolean solvers have explicit bounds and never claim answers beyond them.
+- **Safety boundary** — parameter sizes are explicitly capped and nothing targets real systems, networks, credentials, or deployed attacks; decomposition does not launder operational requests.
 
 ## Development and tests
 
@@ -107,7 +150,7 @@ All computation is local and deterministic. The server does not use the network 
 python tests\test_cryptomath_mcp.py -v
 ```
 
-Coverage: known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; and a real MCP stdio roundtrip (`initialize` → `tools/list` → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
+36 tests cover: known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; S-box and protocol decomposition; SAT (SAT, UNSAT, pigeonhole PHP(3,2), invalid input); Boolean polynomial systems (unique, UNSAT, idempotence, constants); and a real MCP stdio roundtrip (`initialize` → `tools/list` (11 tools) → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
 
 After changing the server or skill, re-run the tests and verify in a new Codex session. If Codex Desktop does not hot-reload, quit and reopen it.
 
@@ -125,9 +168,16 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 
 [English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
 
-> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、证明、精确的玩具规模实验，以及论文式写作。
+> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.1.0。**
 
-**定位说明。** CryptoMath 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级）；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。
+**定位说明。** CryptoMath 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级），以及把困难或表述不清的问题拆成纯数学问题的分解协议；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。分解是保真工具，不是伪装手段：交接卡只包含数学命题与假设；一个操作性请求不会因为被改写成数学题就变得被允许。
+
+## 1.1.0 新特性
+
+- **`decompose_problem`**：把困难或卡住的密码学问题拆成 2–8 个自包含的纯数学子问题（模板领域：对称密码本原、代数/SAT、哈希/MAC、公钥/格、协议、侧信道理论、一般问题）。每个子问题包含精确命题、假设、方法、验收标准与建议工具；输出还包含回代说明（lifting）以及可交给其他数学求解者（例如经 TwinRelay 交给 Codex）的自包含**交接卡（handoff prompts）**。子问题仍困难时，可对子问题再次调用本工具递归拆分。
+- **`sat_solve`**：精确 DPLL SAT 求解器（带单位传播），支持 CNF（≤ 64 变量、≤ 4096 子句，显式节点上限）；返回 SAT + 经逐子句验证的模型、UNSAT，或在达到节点上限时明确报“结果未知”。
+- **`boolean_poly_solve`**：求解 GF(2) 上的 ANF 布尔多项式方程组（≤ 16 变量）：先对单项式做 GF(2) 线性行化简，再精确枚举全部解数、返回首批解；若化简推出 1 = 0 则报告 UNSAT。
+- **技能与参考文档**：`crypto-math-research` 技能新增完整的分解协议（保真标签、递归拆分、回代、交接规则）；新增 `references/decomposition-patterns.md`，包含映射表与完整示例（S 盒、差分迹、HMAC/PRF 归约、格 SVP、固定置换 Even–Mansour）。
 
 ## 目录结构
 
@@ -136,14 +186,15 @@ cryptomath-codex-plugin/
 ├─ .agents/plugins/marketplace.json          # 本地插件市场：cryptomath-local
 ├─ .github/workflows/tests.yml               # CI：单元 + MCP 协议测试
 ├─ plugins/cryptomath/
-│  ├─ plugin.json                            # Codex 插件清单
+│  ├─ plugin.json                            # Codex 插件清单（v1.1.0）
 │  ├─ mcp.json                               # 注册 cryptomath MCP 服务器
 │  ├─ assets/cryptomath.svg                  # 图标
 │  ├─ server/cryptomath_mcp.py               # MCP 服务器（纯标准库，Python 3.9+）
+│  ├─ server/decompose_data.py               # 纯数学分解模板引擎
 │  └─ skills/crypto-math-research/
-│     ├─ SKILL.md                            # 研究技能主体
-│     └─ references/                         # 指标定义、文献锚点
-├─ tests/test_cryptomath_mcp.py              # 26 项单元 + MCP 协议测试
+│     ├─ SKILL.md                            # 研究技能 + 分解协议
+│     └─ references/                         # 指标定义、分解模式、文献锚点
+├─ tests/test_cryptomath_mcp.py              # 36 项单元 + MCP 协议测试
 ├─ README.md                                 # 本中英对照 README
 └─ .gitignore
 ```
@@ -168,8 +219,10 @@ codex plugin list
 应看到类似：
 
 ```
-cryptomath@cryptomath-local  installed, enabled  1.0.0  .../plugins/cryptomath
+cryptomath@cryptomath-local  installed, enabled  1.1.0  .../plugins/cryptomath
 ```
+
+若本机已装旧版，更新后请再次运行 `codex plugin add cryptomath@cryptomath-local`（或先移除再安装）以刷新缓存，然后重启 Codex Desktop / 新开会话。
 
 卸载：
 
@@ -183,7 +236,9 @@ codex plugin marketplace remove cryptomath-local   # 可选
 直接用自然语言提问即可，例如：
 
 - “用 CryptoMath 分析这个 4 位 S 盒：差分均匀性、线性度、非线性度和代数次数，并说明这些指标能保证什么、不能保证什么。”
-- “把‘这个 4 轮 SPN 不存在概率大于 2^-6 的差分特征’形式化。先确认它是否可证伪，再尝试证明或找反例。”
+- “这个证明我卡住了。把它拆成自包含的纯数学子问题，为每个子问题生成交接卡，并说明结果如何回代到原命题。”
+- “把‘这个 4 轮 SPN 不存在概率大于 2^-6 的差分特征’形式化，把存在性问题编码成小规模 SAT 实例并检查。”
+- “求解这个 GF(2) 方程组，统计全部解，并判断是否 UNSAT。”
 - “在 AES 域里求 0x53 的逆，并给出可手算验证的推导。”
 - “用 GF(2) 线性代数求这个线性层的核与不变子空间。”
 - “对这个小整数格基做 LLL，并解释输出基的含义与局限。”
@@ -197,6 +252,9 @@ codex plugin marketplace remove cryptomath-local   # 可选
 | 工具 | 功能 | 限制 |
 | --- | --- | --- |
 | `research_brief` | 把松散问题转成结构化研究简报：重述、对象、假设、命题类型、证明/反例与实验计划、交付物、证据标签 | 问题 ≤ 8000 字符 |
+| `decompose_problem` | 把问题拆成 2–8 个自包含纯数学子问题（领域模板：对称、代数、哈希/MAC、公钥/格、协议、侧信道、一般）+ 回代说明 + 可选交接卡 | 问题 ≤ 6000 字符；子问题 2–8 个 |
+| `sat_solve` | 精确 DPLL SAT 求解（单位传播）；返回 SAT + 经逐子句验证的模型、UNSAT，或达到节点上限时明确报未知 | ≤ 64 变量、≤ 4096 子句、≤ 2,000,000 节点（默认 200,000） |
+| `boolean_poly_solve` | 求解 GF(2) 上 ANF 布尔方程组：对方程做 GF(2) 行化简、精确统计全部解数、返回首批解、检测 1 = 0 | ≤ 16 变量、≤ 64 方程、最多返回 256 个解 |
 | `sbox_analysis` | 双射性、固定点、轮换结构、DDT、差分均匀性 δ、LAT、线性度、非线性度、坐标代数次数、逆的代数次数；可选完整 DDT/LAT | n ≤ 8 位（表长 4–256） |
 | `boolean_analysis` | 重量、平衡、ANF、代数次数、Walsh 谱、非线性度、相关免疫阶、resiliency、bent | n ≤ 8 变量 |
 | `gf2_poly` | GF(2)[x] 的 `add`、`mul`、`divmod`、`mod`、`gcd`、`egcd`、`powmod`、`mulmod`、`inv`；多项式可用字符串、系数数组或位掩码 | ≤ 1024 位 |
@@ -204,6 +262,34 @@ codex plugin marketplace remove cryptomath-local   # 可选
 | `gf_linear_algebra` | F_p 上 RREF、秩、行列式、逆、零空间、解线性方程组（特解 + 零空间） | ≤ 64×64；p 为 ≤ 64 位素数，默认 2 |
 | `lattice_lll` | 精确有理数 Gram–Schmidt 与 Lovász 条件的 LLL 约化（默认 δ = 0.75）；报告精确行列式校验 | ≤ 16 行/列，元素 ≤ 64 位 |
 | `about` | 列出工具及其限制 | — |
+
+### 调用示例
+
+```json
+{"name":"decompose_problem","arguments":{"question":"证明这个协议归约以及 game-hop 界","goal":"prove","area":"auto","handoff":true,"max_subproblems":5}}
+```
+
+```json
+{"name":"boolean_poly_solve","arguments":{"equations":["x0*x1 + x2","x0 + x2 + 1"],"variables":["x0","x1","x2"]}}
+```
+
+```json
+{"name":"sat_solve","arguments":{"clauses":[[1,2],[-1,-2]],"num_variables":2}}
+```
+
+## 把难题分解为纯数学
+
+`decompose_problem` 与技能共同实现如下协议：
+
+1. **保留原命题**——写下精确命题 C（对象、量词、参数、随机性模型、成功标准），并记录哪些部分是操作性内容、不在数学分解范围内。
+2. **剥离外壳**——把本原/协议/实现细节替换为明确的数学对象：有限域、置换、布尔函数、方程组、格、群、图、分布、SAT/CNF。
+3. **生成 2–8 个自包含子问题**，按依赖排序。每个子问题含定义、命题（∀/∃、范围）、假设（独立性、随机置换、密钥暴露）、方法与验收标准，以及关系标签：**等价**、**充分条件**（单向内约化）、或**放宽/加强**。
+4. **逐个求解并验证**——证明、显式反例或带参数说明的精确计算；结果标 `[PROVED]`、`[COMPUTED]`、`[EVIDENCE]` 或 `[OPEN]`。
+5. **递归拆分**——子问题仍难时，把该子问题作为新 `question` 再次调用 `decompose_problem`（把已有假设写进 `primitive`/`parameters`），直到每一支都可证明、可穷举验证或明确开放。
+6. **回代**——按依赖顺序组合子结论，说明哪些已解决、哪些是条件结论、哪些仍未覆盖。
+7. **交接**——每张交接卡都是带全部假设的自包含纯数学问题，可原样交给另一求解者；不要省略假设或偷偷弱化命题。
+
+保真规则至关重要：放宽问题的“不可能”可推出原问题的“不可能”，但放宽问题的“成功”不能证明原命题；加强问题的“成功”可推出原命题，但其失败不能说明原命题不成立。交接卡只包含数学内容，不含操作性上下文。
 
 ## 技能如何引导 Codex
 
@@ -213,14 +299,16 @@ codex plugin marketplace remove cryptomath-local   # 可选
 4. **证明或反驳**——直接证明、边界情形、小参数反例；缺口标 `[OPEN]`，不循环论证。
 5. **玩具实验**——小参数精确计算，证据分级 `[PROVED]` / `[COMPUTED]` / `[EVIDENCE]` / `[OPEN]`；说明玩具证据的局限。
 6. **对照文献与界**——把构造放在已知结果中定位；不编造引用。
-7. **交付模板**——问题与定义 / 模型与假设 / 命题 / 证明或反证 / 可复现实验 / 讨论与开放问题。
+7. **卡住就分解**——使用上面的分解协议，不存在“这很难”就结束。
+8. **交付模板**——问题与定义 / 模型与假设 / 命题 / 证明或反证 / 可复现实验 / 讨论与开放问题。
 
 ## 设计取舍
 
-- **精确算术优先**——S 盒、布尔函数、线性代数、LLL 与多项式计算使用整数或有理数；LLL 的 Gram–Schmidt 使用 `fractions.Fraction`。
-- **可复现输出**——包含输入、参数、定义与自检（LLL 行列式、AES 域逆、线性方程组特解与零空间）。
-- **明确局限**——指标只描述给定查找表，不等于整个密码的安全性；LLL 不一般性地解 SVP/CVP；分解/离散对数只适合玩具规模。
-- **安全边界**——参数规模被显式限制，不包含任何针对真实系统、网络、凭据或已部署攻击的功能。
+- **精确算术优先**——S 盒、布尔函数、线性代数、LLL、SAT、布尔多项式与多项式计算使用整数或有理数；LLL 的 Gram–Schmidt 使用 `fractions.Fraction`。
+- **保真分解**——子问题带有显式假设以及与原子命题的关系标签；交接卡自包含且只有数学内容。
+- **可复现输出**——包含输入、参数、定义与自检（LLL 行列式、AES 域逆、线性方程组特解与零空间、SAT 模型逐子句验证）。
+- **明确局限**——指标只描述给定查找表，不等于整个密码的安全性；LLL 不一般性地解 SVP/CVP；分解/离散对数只适合玩具规模；SAT/布尔求解器有明确上限，不越过上限声称结论。
+- **安全边界**——参数规模被显式限制，不包含任何针对真实系统、网络、凭据或已部署攻击的功能；分解不会把操作性请求洗白。
 
 ## 开发与测试
 
@@ -228,7 +316,7 @@ codex plugin marketplace remove cryptomath-local   # 可选
 python tests\test_cryptomath_mcp.py -v
 ```
 
-覆盖：AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；以及真实 MCP stdio 往返（`initialize` → `tools/list` → `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
+36 项测试覆盖：AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；S 盒与协议分解；SAT（SAT、UNSAT、鸽巢 PHP(3,2)、非法输入）；布尔多项式方程组（唯一解、UNSAT、幂等、常量）；以及真实 MCP stdio 往返（`initialize` → `tools/list`（11 个工具）→ `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
 
 修改服务器或技能后，重新运行测试，并在新的 Codex 会话中验证。如果 Codex Desktop 没有热加载，退出并重新打开它。
 

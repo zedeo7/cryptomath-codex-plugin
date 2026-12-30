@@ -197,9 +197,88 @@ class ToolUnitTests(unittest.TestCase):
 
     def test_about_lists_all_tools(self):
         text = cm.tool_about({})
-        for name in ("research_brief", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
+        for name in ("research_brief", "decompose_problem", "sat_solve", "boolean_poly_solve", "sbox_analysis", "boolean_analysis", "gf2_poly", "modular_arithmetic", "gf_linear_algebra", "lattice_lll"):
             self.assertIn(name, text)
 
+
+    def test_decompose_symmetric_selects_differential_subproblem(self):
+        text = cm.tool_decompose_problem({"question": "分析这个 4 位 S 盒的差分均匀性、线性偏差和代数次数", "goal": "prove"})
+        self.assertIn("纯数学分解图", text)
+        self.assertIn("对称密码本原", text)
+        self.assertIn("差分均匀性与差分分布表", text)
+        self.assertIn("Handoff P1", text)
+        self.assertIn("Solve the following pure-mathematics problem", text)
+        self.assertNotIn("Handoff P6", text)
+
+    def test_decompose_area_and_max_subproblems(self):
+        text = cm.tool_decompose_problem({"question": "Give the shortest nonzero vector in this lattice and prove the bound", "area": "public_key", "max_subproblems": 3, "handoff": False})
+        self.assertIn("公钥密码", text)
+        self.assertIn("子问题数：3", text)
+        self.assertIn("### P3", text)
+        self.assertNotIn("### P4", text)
+        self.assertNotIn("Handoff P1", text)
+
+    def test_decompose_auto_detect_and_validation(self):
+        text = cm.tool_decompose_problem({"question": "Prove this protocol reduction and the game-hop bound"})
+        self.assertIn("安全协议", text)
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": ""})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "max_subproblems": 99})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "area": "nope"})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_decompose_problem({"question": "x", "goal": "nope"})
+
+    def test_sat_sat_and_unsat(self):
+        text = cm.tool_sat_solve({"clauses": [[1, 2], [-1, -2]]})
+        self.assertIn("result: SATISFIABLE", text)
+        self.assertIn("verification against all clauses: passed", text)
+        text = cm.tool_sat_solve({"clauses": [[1], [-1]]})
+        self.assertIn("result: UNSATISFIABLE", text)
+        text = cm.tool_sat_solve({"clauses": [[]]})
+        self.assertIn("empty clause", text)
+
+    def test_sat_pigeonhole_3_2_unsat(self):
+        clauses = [
+            [1, 2], [3, 4], [5, 6],
+            [-1, -3], [-1, -5], [-3, -5],
+            [-2, -4], [-2, -6], [-4, -6],
+        ]
+        text = cm.tool_sat_solve({"num_variables": 6, "clauses": clauses})
+        self.assertIn("result: UNSATISFIABLE", text)
+
+    def test_sat_invalid(self):
+        with self.assertRaises(cm.ToolError):
+            cm.tool_sat_solve({"clauses": [[3]], "num_variables": 2})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_sat_solve({"clauses": "nope"})
+
+    def test_boolean_poly_solve_unique(self):
+        text = cm.tool_boolean_poly_solve({"equations": ["x0*x1 + 1", "x0 + x1"]})
+        self.assertIn("solution count over {0,1}^2: 1 (SATISFIABLE)", text)
+        self.assertIn("{x0, x1}", text)
+
+    def test_boolean_poly_solve_unsat(self):
+        text = cm.tool_boolean_poly_solve({"equations": ["x0 + x1", "x0 + x1 + 1"]})
+        self.assertIn("0 -> UNSATISFIABLE", text)
+        text = cm.tool_boolean_poly_solve({"equations": ["1"]})
+        self.assertIn("reduction derived the equation 1 = 0", text)
+        self.assertIn("0 -> UNSATISFIABLE", text)
+
+    def test_boolean_poly_solve_idempotent_and_variables(self):
+        text = cm.tool_boolean_poly_solve({"equations": ["x0*x0 + x0"], "variables": ["x0", "x1"]})
+        self.assertIn("independent equations after GF(2) row reduction: 0", text)
+        self.assertIn("solution count over {0,1}^2: 4 (SATISFIABLE)", text)
+        text = cm.tool_boolean_poly_solve({"equations": ["x0 + 1", "x1"], "variables": ["x0", "x1", "x2"], "max_solutions": 10})
+        self.assertIn("solution count over {0,1}^3: 2", text)
+        self.assertIn("{x0}", text)
+
+    def test_boolean_poly_solve_invalid(self):
+        with self.assertRaises(cm.ToolError):
+            cm.tool_boolean_poly_solve({"equations": ["y0 + 1"], "variables": ["x0"]})
+        with self.assertRaises(cm.ToolError):
+            cm.tool_boolean_poly_solve({"equations": ["x0"], "variables": ["x0", "x0"]})
 
 class McpProtocolTests(unittest.TestCase):
     def test_stdio_roundtrip(self):
@@ -226,12 +305,19 @@ class McpProtocolTests(unittest.TestCase):
             proc.stdin.flush()
             listing = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             names = [t["name"] for t in listing["result"]["tools"]]
-            self.assertEqual(len(names), 8)
+            self.assertEqual(len(names), 11)
             self.assertIn("sbox_analysis", names)
+            self.assertIn("decompose_problem", names)
+            self.assertIn("sat_solve", names)
+            self.assertIn("boolean_poly_solve", names)
             call = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": PRESENT_SBOX}}})
             self.assertFalse(call["result"]["isError"])
             self.assertIn("differential uniformity δ = 4", call["result"]["content"][0]["text"])
+            call2 = rpc({"jsonrpc": "2.0", "id": 20, "method": "tools/call", "params": {
+                "name": "sat_solve", "arguments": {"clauses": [[1], [-1]]}}})
+            self.assertFalse(call2["result"]["isError"])
+            self.assertIn("UNSATISFIABLE", call2["result"]["content"][0]["text"])
             bad = rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
                 "name": "sbox_analysis", "arguments": {"sbox": [1, 2, 3]}}})
             self.assertTrue(bad["result"]["isError"])
