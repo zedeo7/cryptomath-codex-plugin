@@ -1,0 +1,33 @@
+{
+  "name": "@local/cryptomath-dsh",
+  "version": "1.4.1",
+  "description": "CryptoMath+ for DeepSeek Harness: rigorous mathematical cryptography workflow with exact small-scale computation and Lean 4 audit/check tools.",
+  "private": true,
+  "type": "module",
+  "repository": { "type": "git", "url": "https://github.com/zedeo7/cryptomath-plus.git", "directory": "dsh-plugin" },
+  "homepage": "https://github.com/zedeo7/cryptomath-plus/tree/main/dsh-plugin#readme",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "tools.json",
+    "server",
+    "docs",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.4.1-alpha.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

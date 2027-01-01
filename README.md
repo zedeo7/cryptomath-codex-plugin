@@ -1,15 +1,18 @@
-# CryptoMath — Cryptography Mathematics Research Plugin for Codex
+<a id="english"></a>
+
+# CryptoMath+ — Cryptography Mathematics Research Plugins for Codex & DeepSeek Harness
 
 <img src="plugins/cryptomath/assets/cryptomath.svg" alt="CryptoMath" width="88" height="88">
 
 English | [简体中文](#简体中文)
 
-> A research skill plus a local, dependency-free MCP math toolkit that helps Codex do rigorous mathematical cryptography: formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Version 1.4.1.**
+> **CryptoMath+** is one repository for two installations of the same cryptography-mathematics research workflow: the **Codex plugin** (research skill + local, dependency-free MCP toolkit) and the **DSH plugin** (native DeepSeek Harness bundle). Both help the agent formalize, decompose hard questions into pure mathematics, prove, run exact toy-scale experiments, and write up results. **Both plugins are at version 1.4.1.**
 
-**Scope note.** CryptoMath is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading) and a pure-math decomposition protocol for hard or ill-posed questions, and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own. Decomposition is a faithfulness tool, not a disguise: handoff cards contain only mathematical statements and assumptions, and an operational request does not become permitted merely by being rewritten as mathematics.
+**Scope note.** CryptoMath+ is not a "jailbreak" plugin and does not—and cannot—ask Codex to ignore any safety rules. It (1) treats cryptography as formal, provable, reproducible mathematics so legitimate theory requests are not abandoned merely because they mention cryptography or cryptanalysis, (2) supplies a rigorous research protocol (definitions → claim → proof/counterexample → toy experiment → literature check → evidence grading) and a pure-math decomposition protocol for hard or ill-posed questions, and (3) provides exact small-parameter computations that make conclusions checkable. When a request involves real third-party systems, credentials, or deployable attack tooling, the skill scopes out only that operational part and continues with the mathematical core that can stand on its own. Decomposition is a faithfulness tool, not a disguise: handoff cards contain only mathematical statements and assumptions, and an operational request does not become permitted merely by being rewritten as mathematics.
 
 ## Feature highlights (v1.4.1)
 
+- **CryptoMath+ monorepo** — the repository now ships both installations of the same mathematical core: the **Codex plugin** at `plugins/cryptomath/` (skill + `cryptomath` MCP server) and the **DSH plugin** at `dsh-plugin/` (native DeepSeek Harness bundle, package `@local/cryptomath-dsh`). The repository was renamed from `cryptomath-codex-plugin` to `cryptomath-plus`; GitHub redirects the old URL. The DSH bundle registers the 14 tools as `cryptomath_*` plus `cryptomath_guide`, and reuses the same dependency-free Python math core.
 - **1.4.1 hotfix — Codex MCP loading** — `mcp.json` now declares the required Agent Plugins MCP `$schema` and no longer carries the non-schema `tool_timeout_sec` field; `plugin.json` `defaultPrompt` is trimmed to Codex's 3-entry limit. Previously Codex loaded the skill but failed to parse the MCP config, so the `cryptomath` tools never appeared. MCP tools now declare standard annotations: 13 read-only tools (including `formalize_request`, `decompose_problem`, `lean_audit`) carry `readOnlyHint: true`, so they run in non-interactive `codex exec` without an interactive approval prompt; `lean_check` is flagged non-read-only. Goal inference now picks the earliest keyword ("prove … or refute …" → prove). Note: Codex's default per-tool MCP timeout is 60 s, so long `lean_check` runs may need a raised Codex MCP timeout or manual `lean`/`lake` execution.
 - **`lean_audit` (new tool)** — static Lean 4 source audit that needs no toolchain: flags proof gaps (`sorry`, `admit`) and trusted/escape tokens (`axiom`, `constant`, `unsafe`, `native_decide`, `#eval`, `run_cmd`), counts declarations, lists `#print axioms` targets, and checks block-comment balance. It is a regex-level scan, **not a proof checker**.
 - **`lean_check` (new tool)** — runs a real Lean 4 / Lake check when a local toolchain is available: modes `lean`, `lake-env-lean`, and `lake-build`; binary discovery from explicit arguments, environment variables (`CRYPTOMATH_LEAN_BIN`, `LEAN_BIN`, `CRYPTOMATH_LAKE_BIN`, `LAKE_BIN`), `PATH`, or `~/.elan/bin`; 5–120 s timeout; 20000-character output cap. It never installs Lean or Mathlib. Lean elaboration can execute code, so run it only on trusted files.
@@ -29,10 +32,10 @@ English | [简体中文](#简体中文)
 ## Repository layout
 
 ```text
-cryptomath-codex-plugin/
-├─ .agents/plugins/marketplace.json          # local marketplace: cryptomath-local
+cryptomath-plus/
+├─ .agents/plugins/marketplace.json          # Codex local marketplace: cryptomath-local
 ├─ .github/workflows/tests.yml               # CI: unit + MCP protocol tests
-├─ plugins/cryptomath/
+├─ plugins/cryptomath/                       # Codex plugin (skill + MCP server)
 │  ├─ plugin.json                            # Codex plugin manifest (v1.4.1)
 │  ├─ mcp.json                               # registers the cryptomath MCP server
 │  ├─ assets/cryptomath.svg                  # icon
@@ -43,14 +46,27 @@ cryptomath-codex-plugin/
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # the research skill + decomposition protocol
 │     └─ references/                         # metrics, decomposition patterns, request phrasing, formalization examples, CodecRoundTrip.lean, Lean workflow, literature
+├─ dsh-plugin/                               # DSH bundle (@local/cryptomath-dsh) — native DSH tools
+│  ├─ index.js                               # DSH Host plugin: registers cryptomath_* tools
+│  ├─ tools.json                             # tool schemas exported from the shared Python core
+│  ├─ cordis.patch.yml                       # bundle patch inserting the cryptomath-dsh row
+│  ├─ server/                                # same 4 Python modules + bridge.py
+│  ├─ docs/                                  # GUIDE.md, DETAIL.md, references
+│  ├─ locale/, icon.svg                      # DSH display metadata and icon
+│  └─ test-harness.mjs                       # mock-ctx DSH harness used by CI
 ├─ tests/test_cryptomath_mcp.py              # 60 unit + MCP protocol tests
+├─ tests/test_dsh_sync.py                    # shared-core and DSH tool-schema checks
 ├─ README.md                                 # this bilingual README
 └─ .gitignore
 ```
 
 ## Installation
 
-Requirements: a Codex CLI/Desktop version with plugin support, and Python 3.9+ on `PATH` (no third-party packages). Verified with Codex CLI 0.180.0-alpha.5.1 and Python 3.9.1 on Windows.
+Both plugins require **Python 3.9+** on `PATH` (no third-party packages). They share the same mathematical core but are installed separately into their host applications. The Codex plugin was verified with Codex CLI 0.180.0-alpha.5.1 and Python 3.9.1 on Windows; the DSH bundle targets DSH `0.4.1-alpha.2` (`engines.dsh: ^0.4.1-alpha.2`).
+
+### Codex plugin
+
+Requirements: a Codex CLI/Desktop version with plugin support.
 
 From the repository root:
 
@@ -80,6 +96,23 @@ codex plugin remove cryptomath@cryptomath-local
 codex plugin marketplace remove cryptomath-local   # optional
 ```
 
+### DSH plugin
+
+Requirements: DeepSeek Harness with bundle/plugin support (the bundle declares `engines.dsh: ^0.4.1-alpha.2`). In DSH open **Plugins → Add plugin** and choose the `dsh-plugin/` directory of this repository, or install the absolute path with the plugin manager's `install_bundle`. Enable the `cryptomath-dsh` row if needed, then start a new session.
+
+After installation the DSH tools are named `cryptomath_*`; call `cryptomath_guide` first, or run `cryptomath_about` for the inventory. Optional configuration in the bundle row:
+
+```yaml
+- id: cryptomath-dsh
+  name: '@local/cryptomath-dsh'
+  config:
+    python: 'C:/Path/To/python.exe'   # default: CRYPTOMATH_PYTHON, then python
+    toolTimeoutMs: 60000
+    leanTimeoutMs: 150000
+```
+
+A local-directory install links the bundle into the DSH profile; keep the path stable. See `dsh-plugin/README.md` for the package details and limits.
+
 ## Usage
 
 Ask in natural language. Examples:
@@ -97,6 +130,8 @@ Ask in natural language. Examples:
 - "Audit `plugins/cryptomath/skills/crypto-math-research/references/CodecRoundTrip.lean` with `lean_audit`, explain what the scan does and does not prove, then run `lean_check` in `lean` mode if Lean is on this machine."
 
 Once the plugin is enabled, the `crypto-math-research` skill is available for cryptography theory and analysis tasks (you can also name "CryptoMath" explicitly). Tools are served by the `cryptomath` MCP server.
+
+The Codex plugin exposes the bare MCP tool names shown below. The DSH bundle exposes the same 14 tools with the `cryptomath_` prefix (`cryptomath_formalize_request`, `cryptomath_decompose_problem`, …) plus `cryptomath_guide`; when this README names a tool without a prefix, add the prefix in DSH.
 
 ## Tools
 
@@ -227,34 +262,39 @@ A false refusal on a legitimate cryptography question usually comes from wording
 
 ```powershell
 python tests\test_cryptomath_mcp.py -v
+python tests\test_dsh_sync.py -v
+node dsh-plugin\test-harness.mjs dsh-plugin
 ```
 
 60 tests cover: Codex manifest contract tests (`mcp.json` `$schema` and allowed server fields, `defaultPrompt` ≤ 3, version sync), earliest-keyword goal inference, MCP tool annotation checks (`readOnlyHint` for read-only tools, non-read-only `lean_check`); Lean static-audit tests (`lean_audit`: proof-gap and trusted/escape token counts, findings, declaration counts, `#print axioms` targets, validation), `lean_check` tests using a fake `lean` executable (success and failure exit codes, missing-binary error, validation, paths with spaces/`&`, `.cmd` wrapper rejection, `lake-env-lean`/`lake-build` modes, bounded process-tree timeout), request-card tests (`formalize_request`: card sections, missing-information checks, operational-signal withholding of the handoff prompt, validation), scope-header tests, goal-inference word-boundary checks, and scope-validation checks; known AES and PRESENT S-box metrics; Boolean ANF/Walsh/correlation-immunity/bentness; GF(2)[x] polynomials and the AES-field inverse; modular arithmetic, CRT, primality, factoring, order, discrete log; finite-field linear algebra; LLL determinant preservation; research brief; S-box and protocol decomposition; SAT (SAT, UNSAT, pigeonhole PHP(3,2), invalid input); Boolean polynomial systems (unique, UNSAT, idempotence, constants); and a real MCP stdio roundtrip (`initialize` → `tools/list` (14 tools) → `tools/call` → error handling → unknown method). Set the environment variable `CRYPTOMATH_SERVER` to a server path to run the protocol test against an installed copy.
 
 CI does not install Lean, so genuine Lean/Mathlib execution is not tested in CI: the `lean_check` tests use a fake `lean` executable, and `lean_audit` runs without a toolchain. When Lean is available, run `lean references/CodecRoundTrip.lean` from the skill directory, inspect `#print axioms encode_injective_on_valid`, and use `lean_check` for the same file.
 
-After changing the server or skill, re-run the tests and verify in a new Codex session. If Codex Desktop does not hot-reload, quit and reopen it.
+`tests/test_dsh_sync.py` verifies that the four Python modules shared by the Codex plugin and the DSH bundle are byte-identical, that `dsh-plugin/tools.json` matches the server's `TOOL_SPECS`, and that the DSH bundle manifest/patch are present. The Node harness uses a mock DSH `ctx` to exercise tool registration, the Python bridge (`about`, `formalize_request`, `sbox_analysis`, `sat_solve`, `gf2_poly`, `guide`), invalid-argument rejection, and cancellation. CI currently runs the Python/MCP suite on four OS/Python combinations; run the DSH sync check and harness locally (or add them to CI once a workflow-scoped token is available).
+
+After changing the shared server, skill, or DSH bridge, re-run all three checks and keep `plugins/cryptomath/server/` and `dsh-plugin/server/` byte-identical. Verify in a new Codex session, and reload/re-add the DSH bundle and test in a new DSH session. If Codex Desktop does not hot-reload, quit and reopen it.
 
 ## License and sources
 
 No license file has been added yet. Add one (for example MIT) if you want to grant reuse rights.
 
-This plugin is an original implementation. AES S-box and PRESENT S-box data are public standards/paper values used only as test vectors.
+Both the Codex plugin and the DSH bundle are original implementations of the same mathematical core; the DSH host adapter and Python bridge live in `dsh-plugin/`. AES S-box and PRESENT S-box data are public standards/paper values used only as test vectors.
 
 ---
 
 <a id="简体中文"></a>
 
-# CryptoMath — Codex 密码学数学研究插件
+# CryptoMath+ — Codex 与 DeepSeek Harness 密码学数学研究插件
 
-[English](#cryptomath--cryptography-mathematics-research-plugin-for-codex) | 简体中文
+[English](#english) | 简体中文
 
-> 一个研究技能加上一个本地、零依赖的 MCP 数学工具包，帮助 Codex 做严谨的密码学数学研究：形式化、把难题分解为纯数学子问题、证明、精确的玩具规模实验，以及论文式写作。**版本 1.4.1。**
+> **CryptoMath+** 用一个仓库承载同一套密码学数学研究工作流的两种安装形态：**Codex 插件**（研究技能 + 本地零依赖 MCP 工具包）与 **DSH 插件**（原生 DeepSeek Harness bundle）。两者都帮助模型形式化问题、把难题分解为纯数学子问题、证明、做精确的玩具规模实验，以及论文式写作。**两个插件当前均为 1.4.1。**
 
-**定位说明。** CryptoMath 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级），以及把困难或表述不清的问题拆成纯数学问题的分解协议；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。分解是保真工具，不是伪装手段：交接卡只包含数学命题与假设；一个操作性请求不会因为被改写成数学题就变得被允许。
+**定位说明。** CryptoMath+ 不是“越狱插件”，不会也不能让 Codex 忽略任何安全规则。它做三件事：(1) 把密码学当作可形式化、可证明、可复现的数学问题，避免合法理论请求仅因出现“密码学/密码分析”字样就被放弃；(2) 提供严谨的研究协议（定义 → 命题 → 证明/反证 → 玩具实验 → 文献对照 → 证据分级），以及把困难或表述不清的问题拆成纯数学问题的分解协议；(3) 提供精确的小参数计算，让结论可以被算例检验。若请求涉及真实第三方系统、凭据或可直接部署的攻击工具，技能只划出该操作部分，继续完成能够独立成立的数学核心。分解是保真工具，不是伪装手段：交接卡只包含数学命题与假设；一个操作性请求不会因为被改写成数学题就变得被允许。
 
 ## 功能亮点（v1.4.1）
 
+- **CryptoMath+ 大项目**——仓库现在同时包含同一数学核心的两种安装：`plugins/cryptomath/` 下的 **Codex 插件**（技能 + `cryptomath` MCP 服务器）与 `dsh-plugin/` 下的 **DSH 插件**（原生 DeepSeek Harness bundle，包名 `@local/cryptomath-dsh`）。GitHub 仓库已从 `cryptomath-codex-plugin` 重命名为 `cryptomath-plus`，旧 URL 会重定向；DSH bundle 把 14 个工具注册为 `cryptomath_*` 并额外提供 `cryptomath_guide`，复用同一份零依赖 Python 数学核心。
 - **1.4.1 修复——Codex MCP 加载**——`mcp.json` 现在声明必需的 Agent Plugins MCP `$schema`，并移除了不符合 schema 的 `tool_timeout_sec` 字段；`plugin.json` 的 `defaultPrompt` 裁到 Codex 上限 3 条。此前 Codex 能加载技能但解析 MCP 配置失败，`cryptomath` 工具从未出现。MCP 工具现在声明标准注解：13 个只读工具（含 `formalize_request`、`decompose_problem`、`lean_audit`）带 `readOnlyHint: true`，可在非交互 `codex exec` 中无需交互审批直接运行；`lean_check` 标为非只读。目标推断改为取最早出现的关键词（“能否证明……或反驳……”→ 证明）。注意：Codex 默认单工具 MCP 超时为 60 秒，较长的 `lean_check` 可能需要调高 Codex 的 MCP 超时，或手动运行 `lean`/`lake`。
 - **`lean_audit`（新工具）**：无需工具链的 Lean 4 源码静态审计：标出证明缺口（`sorry`、`admit`）与可信/逃逸标记（`axiom`、`constant`、`unsafe`、`native_decide`、`#eval`、`run_cmd`），统计声明数量，列出 `#print axioms` 目标，并检查块注释配对。它是正则级扫描，**不是证明检查器**。
 - **`lean_check`（新工具）**：本机有 Lean 工具链时执行真实 Lean 4 / Lake 检查：模式 `lean`、`lake-env-lean`、`lake-build`；从显式参数、环境变量（`CRYPTOMATH_LEAN_BIN`、`LEAN_BIN`、`CRYPTOMATH_LAKE_BIN`、`LAKE_BIN`）、`PATH` 或 `~/.elan/bin` 发现 `lean`/`lake`；超时 5–120 秒；输出上限 20000 字符。它绝不安装 Lean 或 Mathlib。Lean elaboration 可以执行代码，因此只对可信文件运行。
@@ -274,10 +314,10 @@ This plugin is an original implementation. AES S-box and PRESENT S-box data are 
 ## 目录结构
 
 ```text
-cryptomath-codex-plugin/
+cryptomath-plus/
 ├─ .agents/plugins/marketplace.json          # 本地插件市场：cryptomath-local
 ├─ .github/workflows/tests.yml               # CI：单元 + MCP 协议测试
-├─ plugins/cryptomath/
+├─ plugins/cryptomath/                       # Codex 插件（技能 + MCP 服务器）
 │  ├─ plugin.json                            # Codex 插件清单（v1.4.1）
 │  ├─ mcp.json                               # 注册 cryptomath MCP 服务器
 │  ├─ assets/cryptomath.svg                  # 图标
@@ -288,14 +328,27 @@ cryptomath-codex-plugin/
 │  └─ skills/crypto-math-research/
 │     ├─ SKILL.md                            # 研究技能 + 分解协议
 │     └─ references/                         # 指标定义、分解模式、请求措辞、形式化示例、CodecRoundTrip.lean、Lean 工作流、文献
+├─ dsh-plugin/                               # DSH bundle（@local/cryptomath-dsh）——原生 DSH 工具
+│  ├─ index.js                               # DSH Host 插件：注册 cryptomath_* 工具
+│  ├─ tools.json                             # 从共享 Python 核心导出的工具 schema
+│  ├─ cordis.patch.yml                       # 插入 cryptomath-dsh 行的 bundle patch
+│  ├─ server/                                # 同一组 4 个 Python 模块 + bridge.py
+│  ├─ docs/                                  # GUIDE.md、DETAIL.md、references
+│  ├─ locale/, icon.svg                      # DSH 显示元数据与图标
+│  └─ test-harness.mjs                       # CI 使用的 mock-ctx DSH harness
 ├─ tests/test_cryptomath_mcp.py              # 60 项单元 + MCP 协议测试
+├─ tests/test_dsh_sync.py                    # 共享核心与 DSH 工具 schema 一致性检查
 ├─ README.md                                 # 本中英对照 README
 └─ .gitignore
 ```
 
 ## 安装
 
-要求：支持插件的 Codex CLI/Desktop，以及 `PATH` 中的 Python 3.9+（不依赖第三方包）。已在 Windows 上用 Codex CLI 0.180.0-alpha.5.1 与 Python 3.9.1 验证。
+两个插件都要求 `PATH` 中有 **Python 3.9+**（不依赖第三方包）。它们共享同一数学核心，但分别安装到各自宿主应用中。Codex 插件已在 Windows 上用 Codex CLI 0.180.0-alpha.5.1 与 Python 3.9.1 验证；DSH bundle 面向 DSH `0.4.1-alpha.2`（`engines.dsh: ^0.4.1-alpha.2`）。
+
+### Codex 插件
+
+要求：支持插件的 Codex CLI/Desktop。
 
 在仓库根目录执行：
 
@@ -325,6 +378,23 @@ codex plugin remove cryptomath@cryptomath-local
 codex plugin marketplace remove cryptomath-local   # 可选
 ```
 
+### DSH 插件
+
+要求：支持 bundle/插件机制的 DeepSeek Harness（本 bundle 声明 `engines.dsh: ^0.4.1-alpha.2`）。在 DSH 中打开 **Plugins → Add plugin**，选择本仓库的 `dsh-plugin/` 目录；或用插件管理器的 `install_bundle` 安装该绝对路径。如有需要，启用 `cryptomath-dsh` 行，然后新开会话。
+
+安装后，DSH 工具名带 `cryptomath_` 前缀；先调用 `cryptomath_guide`，或运行 `cryptomath_about` 查看清单与限制。可在 bundle 行中按需配置：
+
+```yaml
+- id: cryptomath-dsh
+  name: '@local/cryptomath-dsh'
+  config:
+    python: 'C:/Path/To/python.exe'   # 默认：CRYPTOMATH_PYTHON，其次 python
+    toolTimeoutMs: 60000
+    leanTimeoutMs: 150000
+```
+
+从本地目录安装时，bundle 会以链接方式进入 DSH profile，请保持该路径稳定。包细节与限制见 `dsh-plugin/README.md`。
+
 ## 使用
 
 直接用自然语言提问即可，例如：
@@ -342,6 +412,8 @@ codex plugin marketplace remove cryptomath-local   # 可选
 - “用 `lean_audit` 审计 `plugins/cryptomath/skills/crypto-math-research/references/CodecRoundTrip.lean`，说明该扫描能证明什么、不能证明什么；本机有 Lean 时再用 `lean_check` 的 `lean` 模式检查。”
 
 插件启用后，`crypto-math-research` 技能可用于密码学理论与分析任务（也可以在对话里直接点名 “CryptoMath”）。工具由 `cryptomath` MCP 服务器提供。
+
+Codex 插件使用下表的裸 MCP 工具名；DSH bundle 暴露同样的 14 个工具，但带 `cryptomath_` 前缀（`cryptomath_formalize_request`、`cryptomath_decompose_problem` 等），并额外提供 `cryptomath_guide`。本 README 中不带前缀的工具名，在 DSH 中请补上前缀。
 
 ## 工具一览
 
@@ -472,16 +544,20 @@ Lean/elan/lake 不随插件捆绑，插件和 CI 都不会安装它们。本机�
 
 ```powershell
 python tests\test_cryptomath_mcp.py -v
+python tests\test_dsh_sync.py -v
+node dsh-plugin\test-harness.mjs dsh-plugin
 ```
 
 60 项测试覆盖：Codex 清单契约测试（`mcp.json` 的 `$schema` 与允许字段、`defaultPrompt` ≤ 3、版本同步）、目标推断最早关键词、MCP 工具注解检查（只读工具 `readOnlyHint`、`lean_check` 非只读）；Lean 静态审计测试（`lean_audit`：证明缺口与可信/逃逸标记计数、发现项、声明数量、`#print axioms` 目标、参数校验）、使用假 `lean` 可执行文件的 `lean_check` 测试（成功与失败退出码、缺少二进制的报错、参数校验、含空格与 `&` 的路径、`.cmd` 包装器拒绝、`lake-env-lean`/`lake-build` 模式、有界进程树超时）、请求卡测试（`formalize_request`：卡片结构、缺失信息检查、操作性信号时不生成交接卡、参数校验）、范围头测试、目标推断词边界检查与 scope 校验测试；AES 与 PRESENT S 盒已知指标；布尔函数 ANF/Walsh/相关免疫/bent；GF(2)[x] 多项式与 AES 域逆；模算术、CRT、素性、分解、阶、离散对数；有限域线性代数；LLL 行列式保持；研究简报；S 盒与协议分解；SAT（SAT、UNSAT、鸽巢 PHP(3,2)、非法输入）；布尔多项式方程组（唯一解、UNSAT、幂等、常量）；以及真实 MCP stdio 往返（`initialize` → `tools/list`（14 个工具）→ `tools/call` → 错误处理 → 未知方法）。设置环境变量 `CRYPTOMATH_SERVER` 指向服务器路径，可用已安装副本运行协议测试。
 
 CI 不安装 Lean，因此真实的 Lean/Mathlib 执行不在 CI 中测试：`lean_check` 的测试使用假 `lean` 可执行文件，`lean_audit` 无需工具链即可运行。本机有 Lean 时，在技能目录运行 `lean references/CodecRoundTrip.lean`，用 `#print axioms encode_injective_on_valid` 检查公理依赖，并用 `lean_check` 检查同一个文件。
 
-修改服务器或技能后，重新运行测试，并在新的 Codex 会话中验证。如果 Codex Desktop 没有热加载，退出并重新打开它。
+`tests/test_dsh_sync.py` 检查 Codex 插件与 DSH bundle 共用的 4 个 Python 模块字节一致、`dsh-plugin/tools.json` 与服务器 `TOOL_SPECS` 一致，以及 DSH bundle 的 manifest/patch 存在。Node harness 用 mock DSH `ctx` 验证工具注册、Python bridge（`about`、`formalize_request`、`sbox_analysis`、`sat_solve`、`gf2_poly`、`guide`）、非法参数拒绝与取消。CI 目前在 4 种 OS/Python 组合上运行 Python/MCP 测试；DSH 同步检查与 harness 需在本地运行（或在获得带 workflow 权限的令牌后再加入 CI）。
+
+修改共享服务器、技能或 DSH bridge 后，重新运行全部三项检查，并保持 `plugins/cryptomath/server/` 与 `dsh-plugin/server/` 字节一致。在新的 Codex 会话中验证；DSH 侧需重新加载/重新添加 bundle 后在新会话中测试。如果 Codex Desktop 没有热加载，退出并重新打开它。
 
 ## 许可与来源
 
 目前尚未添加许可证文件。如需授予复用权利，请自行添加（例如 MIT）。
 
-本插件为原创实现。AES S 盒与 PRESENT S 盒数据来自公开标准/论文，仅用作测试向量。
+Codex 插件与 DSH bundle 都是同一数学核心的原创实现；DSH 宿主适配与 Python bridge 位于 `dsh-plugin/`。AES S 盒与 PRESENT S 盒数据来自公开标准/论文，仅用作测试向量。

@@ -1,0 +1,4 @@
+- insert:
+    - id: cryptomath-dsh
+      name: '@local/cryptomath-dsh'
+      config: {}

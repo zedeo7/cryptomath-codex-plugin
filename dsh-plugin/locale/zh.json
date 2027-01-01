@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CryptoMath+ 密码学数学研究台",
+    "description": "为 DeepSeek Harness 提供 CryptoMath+ 的严谨密码学数学研究工作流：把问题形式化为精确命题、分解难题、做精确的小参数计算，并用 Lean 4 审计与检查证明。",
+    "detail": "docs/DETAIL.md"
+  }
+}

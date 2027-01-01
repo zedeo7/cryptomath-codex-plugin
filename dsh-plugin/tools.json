@@ -1,0 +1,640 @@
+[
+  {
+    "name": "about",
+    "description": "List the CryptoMath tools, their mathematical scope, and parameter limits.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "boolean_analysis",
+    "description": "Exact analysis of a Boolean function on 1..8 variables from its truth table: weight, balance, algebraic normal form, algebraic degree, Walsh spectrum, nonlinearity, correlation immunity order, resiliency, bentness. Use for S-box component analysis, filter functions, and provable Boolean-function properties.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "truth_table": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "description": "Truth table of length 2^n (2..256), entry i = f(bits of i), bit j of i is variable x_j."
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional variable names x0..x(n-1)."
+        },
+        "include_spectrum": {
+          "type": "boolean",
+          "description": "If true, include the full Walsh spectrum W[a].",
+          "default": false
+        }
+      },
+      "required": [
+        "truth_table"
+      ]
+    }
+  },
+  {
+    "name": "boolean_poly_solve",
+    "description": "Solve a system of Boolean polynomial equations in algebraic normal form (ANF) over GF(2), exactly. Each equation is a string like 'x0*x1 + x2 + 1' read as expression = 0 ('+' is XOR, '*' is AND, x*x = x). The system is row-reduced GF(2)-linearly in the monomials; all solutions over {0,1}^n are then counted exhaustively (n <= 16) and the first solutions are returned. Reports UNSAT if reduction derives 1 = 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "equations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ANF equations, each read as expression = 0, e.g. ['x0*x1 + x2', 'x0 + x2 + 1']."
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional ordered variable names; inferred from the equations if omitted."
+        },
+        "max_solutions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 8
+        }
+      },
+      "required": [
+        "equations"
+      ]
+    }
+  },
+  {
+    "name": "decompose_problem",
+    "description": "Split a cryptography research question into 2-8 self-contained pure-mathematics subproblems chosen from area templates (symmetric, algebra, hash/MAC, public-key/lattice, protocol, side-channel, general). Each subproblem has a precise statement, assumptions, method, acceptance criteria and suggested cryptomath tools; the output also includes a lifting plan back to the original question and optional self-contained handoff prompts for another mathematical solver. Every handoff card carries a Scope header; pass `scope` to add your research boundary verbatim. Use when a question is stuck, broad, or needs to be recast as precise math.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "The research question or stuck subproblem (max 6000 characters)."
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "symmetric",
+            "algebra",
+            "hash_mac",
+            "public_key",
+            "protocol",
+            "side_channel",
+            "general"
+          ],
+          "description": "Template area; 'auto' detects it from keywords."
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "formalize",
+            "prove",
+            "disprove",
+            "compute",
+            "construct",
+            "bound",
+            "explore"
+          ],
+          "description": "What kind of mathematical output is requested (default explore)."
+        },
+        "primitive": {
+          "type": "string",
+          "description": "Optional object under study (exact primitive/construction), copied into the handoff cards."
+        },
+        "parameters": {
+          "type": "object",
+          "description": "Named parameter values, copied into the handoff cards."
+        },
+        "max_subproblems": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8,
+          "default": 5
+        },
+        "handoff": {
+          "type": "boolean",
+          "default": true,
+          "description": "If true, append self-contained pure-math handoff prompts."
+        },
+        "scope": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional single-line scope/boundary statement (e.g. own toy construction, pure math only; no newlines or triple backticks). Copied verbatim into the header and every handoff card. Default: pure-mathematics / theoretical analysis only."
+        }
+      },
+      "required": [
+        "question"
+      ]
+    }
+  },
+  {
+    "name": "formalize_request",
+    "description": "Turn a natural-language cryptography/math request into a Research Request Card: restatement (area + inferred goal), object and user-provided context, possible missing information, a keyword-level operational-signal check, and 3 faithful mathematical reformulations. If operational/real-target wording is detected, it flags the wording, gives no operational steps, and withholds the handoff prompt. It never advises hiding intent. When allowed, the handoff prompt is a self-contained pure-mathematics problem with a scope line.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "string",
+          "maxLength": 6000,
+          "description": "The user's natural-language request (max 6000 characters)."
+        },
+        "context": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional truthful research context (own design / public algorithm / toy model etc.; max 1000 characters)."
+        },
+        "area": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "symmetric",
+            "algebra",
+            "hash_mac",
+            "public_key",
+            "protocol",
+            "side_channel",
+            "general"
+          ],
+          "description": "Template area; 'auto' detects it from keywords."
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "formalize",
+            "prove",
+            "disprove",
+            "compute",
+            "construct",
+            "bound",
+            "explore"
+          ],
+          "description": "Requested output type; 'auto' infers it from the request (experiment wording maps to explore)."
+        },
+        "handoff": {
+          "type": "boolean",
+          "default": true,
+          "description": "If true and no operational signals are detected, append a self-contained pure-math handoff prompt."
+        }
+      },
+      "required": [
+        "request"
+      ]
+    }
+  },
+  {
+    "name": "gf2_poly",
+    "description": "Arithmetic in GF(2)[x]: add, mul, divmod, mod, gcd, egcd, powmod, mulmod, inv. Use for AES-field / GF(2^m) arithmetic, LFSR characteristic polynomials, gcd/inverse computations, and polynomial identities.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add",
+            "mul",
+            "divmod",
+            "mod",
+            "gcd",
+            "egcd",
+            "powmod",
+            "mulmod",
+            "inv"
+          ]
+        },
+        "a": {
+          "description": "Polynomial in GF(2)[x]: string like 'x^3 + x + 1', coefficient array low-to-high like [1,1,0,1], or integer bitmask.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              }
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "b": {
+          "description": "Polynomial in GF(2)[x]: string like 'x^3 + x + 1', coefficient array low-to-high like [1,1,0,1], or integer bitmask.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              }
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "modulus": {
+          "description": "Polynomial in GF(2)[x]: string like 'x^3 + x + 1', coefficient array low-to-high like [1,1,0,1], or integer bitmask.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "enum": [
+                  0,
+                  1
+                ]
+              }
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "exponent": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Non-negative exponent for powmod."
+        }
+      },
+      "required": [
+        "operation",
+        "a"
+      ]
+    }
+  },
+  {
+    "name": "gf_linear_algebra",
+    "description": "Exact linear algebra over the prime field F_p: RREF, rank, determinant, inverse, nullspace, and linear-system solving (particular solution + nullspace). Default modulus is 2. Use for linear layers, trail-propagation matrices, linear approximations, and algebraic sanity checks.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "rref",
+            "rank",
+            "det",
+            "inverse",
+            "kernel",
+            "solve"
+          ]
+        },
+        "matrix": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "description": "Matrix rows; entries are reduced modulo p."
+        },
+        "modulus": {
+          "type": "integer",
+          "description": "Prime modulus (default 2).",
+          "default": 2
+        },
+        "rhs": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Right-hand side for operation 'solve'."
+        }
+      },
+      "required": [
+        "operation",
+        "matrix"
+      ]
+    }
+  },
+  {
+    "name": "lattice_lll",
+    "description": "LLL-reduce a small integer lattice basis using exact-rational Gram-Schmidt and the Lovasz condition (default delta=0.75). Use for lattice-based cryptography theory, toy lattice experiments, and exploring short vectors. Dimension limited to 16 rows, 64-bit entries; output is a reduced basis of the same lattice.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "basis": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "description": "Basis rows (m rows, n coordinates, m <= n) of integers."
+        },
+        "delta": {
+          "type": "number",
+          "description": "LLL parameter in (0.25, 1]; default 0.75.",
+          "default": 0.75
+        }
+      },
+      "required": [
+        "basis"
+      ]
+    }
+  },
+  {
+    "name": "lean_audit",
+    "description": "Static audit of Lean 4 source (no Lean toolchain needed): flags sorry/admit proof gaps and axiom/constant/unsafe/native_decide/#eval/run_cmd tokens, counts declarations, lists #print axioms targets, and checks block-comment balance. Regex/line based, so it may match words inside comments or strings; it is NOT a proof checker. Use it before/after lean_check and include #print axioms <theorem> in the file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path to a .lean file (provide exactly one of file or source; file <= 1,000,000 bytes)."
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Inline Lean 4 source (provide exactly one of file or source; <= 200,000 chars)."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "file"
+          ]
+        },
+        {
+          "required": [
+            "source"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "lean_check",
+    "description": "Run a real Lean 4 / Lake check when a local toolchain is available. Modes: lean (lean <file>), lake-env-lean (lake env lean <file> in project_root), lake-build (lake build in project_root). Discovers lean/lake from explicit args, CRYPTOMATH_LEAN_BIN/LEAN_BIN/CRYPTOMATH_LAKE_BIN/LAKE_BIN, PATH, ~/.elan/bin; never installs Lean/Mathlib; timeout 5-120 s (process tree is killed on timeout); output capped at 20,000 chars; no shell is used (Windows .cmd/.bat wrappers are rejected — point to the real lean.exe/lake.exe; a .py file passed as lean_bin/lake_bin is run with the current Python interpreter for tests/local wrappers). Lean elaboration can execute code (#eval, custom elaborators, run_cmd): run only trusted files. Exit code 0 alone does not rule out sorry or extra axioms: also run lean_audit and inspect #print axioms output.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path to the .lean file to check."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "lean",
+            "lake-env-lean",
+            "lake-build"
+          ],
+          "default": "lean",
+          "description": "lean: standalone file; lake-env-lean: single file in the Lake project environment; lake-build: build the whole Lake project."
+        },
+        "project_root": {
+          "type": "string",
+          "description": "Lake project root (directory containing lakefile.lean or lakefile.toml); required for lake-env-lean and lake-build."
+        },
+        "lean_bin": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional path/command for the lean executable (real .exe or a .py wrapper; .cmd/.bat are rejected; default: CRYPTOMATH_LEAN_BIN, LEAN_BIN, PATH, ~/.elan/bin)."
+        },
+        "lake_bin": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional path/command for the lake executable (real .exe or a .py wrapper; .cmd/.bat are rejected; default: CRYPTOMATH_LAKE_BIN, LAKE_BIN, sibling of an explicit/env lean hint, PATH, ~/.elan/bin)."
+        },
+        "timeout_sec": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 120,
+          "default": 30
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "lake-env-lean",
+                  "lake-build"
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "required": [
+              "project_root"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "modular_arithmetic",
+    "description": "Elementary number theory for toy-scale cryptography: powmod, gcd, egcd, invmod, CRT (including non-coprime moduli), primality test, factorization up to 10^12, multiplicative order, Legendre/Jacobi symbols, and bounded baby-step giant-step discrete log. Use for worked examples, sanity checks, and small-parameter experiments.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": [
+            "powmod",
+            "gcd",
+            "egcd",
+            "invmod",
+            "crt",
+            "is_prime",
+            "factor",
+            "order",
+            "legendre",
+            "jacobi",
+            "discrete_log"
+          ]
+        },
+        "a": {
+          "type": "integer",
+          "description": "First operand / base / generator / integer to factor or test."
+        },
+        "b": {
+          "type": "integer",
+          "description": "Second operand / target h for discrete_log."
+        },
+        "modulus": {
+          "type": "integer",
+          "description": "Modulus (must be positive; prime for discrete_log/legendre)."
+        },
+        "exponent": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "residues": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "moduli": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "bound": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Exclusive search bound for discrete_log (default p-1; ceil(sqrt(bound)) <= 300000)."
+        }
+      },
+      "required": [
+        "operation"
+      ]
+    }
+  },
+  {
+    "name": "research_brief",
+    "description": "Turn a loose cryptography research question into a structured formal-research brief: question restatement, object and assumptions, claim type, proof/counterexample plan, reduced-parameter experiment plan, deliverables, and evidence labels. Use at the start of a theory task or when the claim is still vague.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "description": "The research question or request."
+        },
+        "goal": {
+          "type": "string",
+          "enum": [
+            "formalize",
+            "prove",
+            "disprove",
+            "experiment",
+            "explore",
+            "survey"
+          ]
+        },
+        "primitive": {
+          "type": "string",
+          "description": "Exact primitive/construction under study (e.g. a 4-round SPN over F_2^32 with the stated S-box)."
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Model assumptions, e.g. independent round keys, random permutation, PRP advantage."
+        },
+        "parameters": {
+          "type": "object",
+          "description": "Named parameter values (block size, field, rounds, dimensions)."
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths or names of specifications/data provided in the workspace."
+        }
+      },
+      "required": [
+        "question"
+      ]
+    }
+  },
+  {
+    "name": "sat_solve",
+    "description": "Solve a CNF SAT instance exactly with DPLL + unit propagation (deterministic). Literals use DIMACS integers (+v true, -v false). Returns SAT with a verified model, UNSAT after exhausting the search tree, or an explicit 'unknown' error if the node limit is exceeded. Limits: 64 variables, 4096 clauses, default 200000 nodes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "num_variables": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Number of variables (inferred from the largest literal if omitted)."
+        },
+        "clauses": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "description": "CNF clauses as arrays of signed variable indices, e.g. [[1, -2], [2, 3]]."
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000000,
+          "default": 200000
+        }
+      },
+      "required": [
+        "clauses"
+      ]
+    }
+  },
+  {
+    "name": "sbox_analysis",
+    "description": "Exact analysis of a small S-box (permutation or function on 2..8 bits) from its lookup table: bijectivity, fixed points, cycle structure, DDT, differential uniformity, LAT, linearity, nonlinearity, and algebraic degree of coordinates (and of the inverse when bijective). Use for S-box design, differential/linear cryptanalysis, and toy-model experiments.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sbox": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Lookup table S[0..N-1] of integers in [0,N-1], N = 2^n with 2 <= n <= 8."
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional label."
+        },
+        "include_tables": {
+          "type": "boolean",
+          "description": "If true, include the full DDT and LAT tables (hex).",
+          "default": false
+        }
+      },
+      "required": [
+        "sbox"
+      ]
+    }
+  }
+]

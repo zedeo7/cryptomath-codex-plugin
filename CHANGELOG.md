@@ -1,6 +1,21 @@
 # Changelog
 
+## Unreleased — CryptoMath+ monorepo (2027-01-02)
+
+### Added
+- Merged the native DeepSeek Harness plugin into the monorepo at `dsh-plugin/` (package `@local/cryptomath-dsh`, version 1.4.1). It registers the 14 CryptoMath tools as `cryptomath_*` through `ctx.tools.register`, adds `cryptomath_guide`, and forwards calls to the shared dependency-free Python core through `server/bridge.py`.
+- `tests/test_dsh_sync.py`: verifies that the four shared Python modules are byte-identical between `plugins/cryptomath/server/` and `dsh-plugin/server/`, that `dsh-plugin/tools.json` matches `TOOL_SPECS`, and that the DSH bundle manifest/patch are present.
+
+### Changed
+- Repository renamed on GitHub from `cryptomath-codex-plugin` to `cryptomath-plus`; project branding is now **CryptoMath+**. The README was reorganized around both plugins while keeping the original technical content.
+- Codex plugin display name, developer name, descriptions, prompts, and metadata now use CryptoMath+ and link to the new repository (plugin/tool identifiers and version 1.4.1 are unchanged).
+- DSH bundle README, detail page, locale metadata, package metadata, and icon integration updated for the monorepo layout and new repository URL.
+
+### Notes
+- The existing GitHub release `v1.4.1` predates the four post-release commits (`48885ea`) and does not contain this monorepo merge; a new version/release should be cut when its packaged artifacts are needed.
+
 ## 1.4.1 — 2026-12-30
+
 
 ### Fixed
 - `mcp.json`: added the required `"$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"` and removed the non-schema `tool_timeout_sec` field. Codex had warned `failed to parse plugin MCP config: missing field $schema` and loaded only the skill, so no CryptoMath MCP tools were available. Verified after reinstall with Codex CLI 0.180.0-alpha.5.1: the skill and the `cryptomath` MCP tools now load (tool calls succeed); the pre-existing TwinRelay plugin has the same `$schema` omission.

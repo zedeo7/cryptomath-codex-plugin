@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CryptoMath+",
+    "description": "A rigorous mathematical cryptography workflow with exact small-scale computation, proof decomposition, and Lean 4 audit/check tools for DeepSeek Harness.",
+    "detail": "docs/DETAIL.md"
+  }
+}

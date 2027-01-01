@@ -2,19 +2,21 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "cryptomath",
   "version": "1.4.1",
-  "description": "Cryptography mathematics research copilot: request clarification, formalization, pure-math decomposition of hard questions, Lean 4 audit and proof-checking tools, exact toy-model experiments, and rigorous theory writing.",
+  "description": "CryptoMath+ — cryptography mathematics research copilot: request clarification, formalization, pure-math decomposition of hard questions, Lean 4 audit and proof-checking tools, exact toy-model experiments, and rigorous theory writing.",
+  "repository": "https://github.com/zedeo7/cryptomath-plus",
+  "homepage": "https://github.com/zedeo7/cryptomath-plus#readme",
   "extensions": {
     "com.openai": {
       "requires_local_executor": true,
       "interface": {
-        "displayName": "CryptoMath 密码学数学研究台",
+        "displayName": "CryptoMath+ 密码学数学研究台",
         "logo": "./assets/cryptomath.svg",
         "shortDescription": "把密码学问题当作严格数学来做：形式化、证明、可复现的玩具实验。",
-        "longDescription": "CryptoMath adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: a request card that surfaces missing information and operational-signal wording before you ask a model (without hiding intent), formal research briefs, pure-math decomposition with scope-headed handoff prompts for hard or stuck questions, claim extraction and lowest-cost verification guidance, Lean 4 audit (sorry/admit/axiom/unsafe/native_decide/#eval scan, declaration counts, #print axioms targets) and optional real Lean/Lake checks when a local toolchain is installed, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
-        "developerName": "CryptoMath",
+        "longDescription": "CryptoMath+ adds a research skill and a local, dependency-free MCP toolkit for mathematical cryptography: a request card that surfaces missing information and operational-signal wording before you ask a model (without hiding intent), formal research briefs, pure-math decomposition with scope-headed handoff prompts for hard or stuck questions, claim extraction and lowest-cost verification guidance, Lean 4 audit (sorry/admit/axiom/unsafe/native_decide/#eval scan, declaration counts, #print axioms targets) and optional real Lean/Lake checks when a local toolchain is installed, exact S-box DDT/LAT/ANF metrics, Boolean-function algebra, a DPLL SAT solver, exact GF(2) Boolean-equation solving, GF(2)[x] arithmetic, modular arithmetic, finite-field linear algebra, and exact LLL reduction. It keeps theory work rigorous and separates proofs from experiments.",
+        "developerName": "CryptoMath+",
         "category": "Productivity",
         "defaultPrompt": [
-          "用 CryptoMath 把这个密码学问题形式化，并给我一个严格的研究计划。",
+          "用 CryptoMath+ 把这个密码学问题形式化，并给我一个严格的研究计划。",
           "把这个卡住的密码学难题拆成几个自包含的纯数学子问题，并生成可以交给其他求解者的纯数学交接卡。",
           "用 lean_audit 审计这个 Lean 4 证明的 sorry/axiom，再用 lean_check 实际检查并解读诊断。"
         ]
