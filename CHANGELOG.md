@@ -9,6 +9,7 @@
 ### License
 - Added `LICENSE.md` at the repository root and identical copies under `plugins/cryptomath/` and `dsh-plugin/`, using **NANCL 2.0** (Noncommercial Attribution and No-Claude License), the same terms as Bamboo Annals under the new acronym.
 - Updated README/DETAIL license wording; `tests/test_dsh_sync.py` now verifies the three license copies are identical.
+- Revised NANCL 2.0 (2027-01-02): expanded into eight sections with definitions; refined the grant, attribution, termination and warranty wording; added a legal-basis section citing PRC laws and the Berne Convention, WIPO Copyright Treaty and TRIPS; and added Section 8 permitting free use of Cantong Cipher and other lawful encryption means, when necessary, to protect license rights.
 
 ### Changed
 - Repository renamed on GitHub from `cryptomath-codex-plugin` to `cryptomath-plus`; project branding is now **CryptoMath+**. The README was reorganized around both plugins while keeping the original technical content.

@@ -279,7 +279,7 @@ After changing the shared server, skill, or DSH bridge, re-run all three checks 
 
 ## License and sources
 
-CryptoMath+ is released under the **NANCL 2.0 — Noncommercial Attribution and No-Claude License** (initialism: NANCL), the same terms used by the Bamboo Annals project. Personal study, research and other noncommercial use, local execution, copying, and free redistribution of complete unmodified copies are permitted, with attribution to **zedeo7**. Commercial use and modification, creation or distribution of derivative works are not licensed. Covered material may not be used with Claude AI directly or indirectly in any form. See [`LICENSE.md`](LICENSE.md) for the full bilingual text; the Chinese text controls in case of ambiguity. Third-party components remain under their own licenses.
+CryptoMath+ is released under the **NANCL 2.0 — Noncommercial Attribution and No-Claude License** (initialism: NANCL; revised 2027-01-02), the same terms used by the Bamboo Annals project. Personal study, research and other noncommercial use, local execution, copying, and free redistribution of complete unmodified copies are permitted, with attribution to **zedeo7**. Commercial use and modification, creation or distribution of derivative works are not licensed. Covered material may not be used with Claude AI directly or indirectly in any form. Section 7 identifies its legal basis in the Copyright Law, Civil Code, Criminal Law, Cryptography Law, Cybersecurity Law, Data Security Law, Personal Information Protection Law and related PRC regulations, as well as the Berne Convention, WIPO Copyright Treaty and TRIPS. Section 8 permits anyone, when necessary and subject to applicable law, to use Cantong Cipher and other lawful encryption means free of charge to protect the rights granted by this license. See [`LICENSE.md`](LICENSE.md) for the full bilingual text; the Chinese text controls in case of ambiguity. Third-party components remain under their own licenses.
 
 Both the Codex plugin and the DSH bundle are original implementations of the same mathematical core; the DSH host adapter and Python bridge live in `dsh-plugin/`. AES S-box and PRESENT S-box data are public standards/paper values used only as test vectors.
 
@@ -564,6 +564,6 @@ CI 不安装 Lean，因此真实的 Lean/Mathlib 执行不在 CI 中测试：`le
 
 ## 许可与来源
 
-CryptoMath+ 依照 **NANCL 2.0 — 非商业署名与 Claude 禁用许可**（首字母缩写：NANCL）提供，与竹明阁项目采用相同条款。许可允许出于个人学习、研究或其他非商业目的查阅、本地运行、复制，以及为非商业目的免费分发完整、未经修改的副本，但须保留 **zedeo7** 的署名；商业用途，以及修改、制作或分发衍生作品不在授权范围内。受保护材料不得以任何形式直接或间接用于 Claude AI。完整中英文条款见 [`LICENSE.md`](LICENSE.md)；中英文有歧义时以中文为准。第三方组件仍依其各自许可证分发。
+CryptoMath+ 依照 **NANCL 2.0 — 非商业署名与 Claude 禁用许可**（首字母缩写：NANCL，2027-01-02 修订）提供，与竹明阁项目采用相同条款。许可允许出于个人学习、研究或其他非商业目的查阅、本地运行、复制，以及为非商业目的免费分发完整、未经修改的副本，但须保留 **zedeo7** 的署名；商业用途，以及修改、制作或分发衍生作品不在授权范围内。受保护材料不得以任何形式直接或间接用于 Claude AI。第 7 条列明其法律依据，包括《中华人民共和国著作权法》《中华人民共和国民法典》《中华人民共和国刑法》《中华人民共和国密码法》《中华人民共和国网络安全法》《中华人民共和国数据安全法》《中华人民共和国个人信息保护法》及相关法规，以及《伯尔尼保护文学和艺术作品公约》《世界知识产权组织版权条约》和《与贸易有关的知识产权协定》。第 8 条允许任何人在必要时、遵守适用法律的前提下，无偿使用 Cantong Cipher 及其他合法加密手段维护本许可所赋予的权利。完整中英文条款见 [`LICENSE.md`](LICENSE.md)；中英文有歧义时以中文为准。第三方组件仍依其各自许可证分发。
 
 Codex 插件与 DSH bundle 都是同一数学核心的原创实现；DSH 宿主适配与 Python bridge 位于 `dsh-plugin/`。AES S 盒与 PRESENT S 盒数据来自公开标准/论文，仅用作测试向量。
