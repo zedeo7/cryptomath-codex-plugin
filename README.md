@@ -39,6 +39,7 @@ cryptomath-plus/
 │  ├─ plugin.json                            # Codex plugin manifest (v1.4.1)
 │  ├─ mcp.json                               # registers the cryptomath MCP server
 │  ├─ assets/cryptomath.svg                  # icon
+│  ├─ LICENSE.md                             # NANCL 2.0 license copy
 │  ├─ server/cryptomath_mcp.py               # MCP server (stdlib only, Python 3.9+)
 │  ├─ server/lean_data.py                    # Lean 4 static audit + real Lean/Lake runner
 │  ├─ server/decompose_data.py               # pure-math decomposition templates
@@ -53,9 +54,11 @@ cryptomath-plus/
 │  ├─ server/                                # same 4 Python modules + bridge.py
 │  ├─ docs/                                  # GUIDE.md, DETAIL.md, references
 │  ├─ locale/, icon.svg                      # DSH display metadata and icon
+│  ├─ LICENSE.md                             # NANCL 2.0 license copy
 │  └─ test-harness.mjs                       # mock-ctx DSH harness used by CI
 ├─ tests/test_cryptomath_mcp.py              # 60 unit + MCP protocol tests
 ├─ tests/test_dsh_sync.py                    # shared-core and DSH tool-schema checks
+├─ LICENSE.md                               # NANCL 2.0 — Noncommercial Attribution and No-Claude License
 ├─ README.md                                 # this bilingual README
 └─ .gitignore
 ```
@@ -276,7 +279,7 @@ After changing the shared server, skill, or DSH bridge, re-run all three checks 
 
 ## License and sources
 
-No license file has been added yet. Add one (for example MIT) if you want to grant reuse rights.
+CryptoMath+ is released under the **NANCL 2.0 — Noncommercial Attribution and No-Claude License** (initialism: NANCL), the same terms used by the Bamboo Annals project. Personal study, research and other noncommercial use, local execution, copying, and free redistribution of complete unmodified copies are permitted, with attribution to **zedeo7**. Commercial use and modification, creation or distribution of derivative works are not licensed. Covered material may not be used with Claude AI directly or indirectly in any form. See [`LICENSE.md`](LICENSE.md) for the full bilingual text; the Chinese text controls in case of ambiguity. Third-party components remain under their own licenses.
 
 Both the Codex plugin and the DSH bundle are original implementations of the same mathematical core; the DSH host adapter and Python bridge live in `dsh-plugin/`. AES S-box and PRESENT S-box data are public standards/paper values used only as test vectors.
 
@@ -321,6 +324,7 @@ cryptomath-plus/
 │  ├─ plugin.json                            # Codex 插件清单（v1.4.1）
 │  ├─ mcp.json                               # 注册 cryptomath MCP 服务器
 │  ├─ assets/cryptomath.svg                  # 图标
+│  ├─ LICENSE.md                             # NANCL 2.0 许可证副本
 │  ├─ server/cryptomath_mcp.py               # MCP 服务器（纯标准库，Python 3.9+）
 │  ├─ server/lean_data.py                    # Lean 4 静态审计 + 真实 Lean/Lake 运行器
 │  ├─ server/decompose_data.py               # 纯数学分解模板引擎
@@ -335,9 +339,11 @@ cryptomath-plus/
 │  ├─ server/                                # 同一组 4 个 Python 模块 + bridge.py
 │  ├─ docs/                                  # GUIDE.md、DETAIL.md、references
 │  ├─ locale/, icon.svg                      # DSH 显示元数据与图标
+│  ├─ LICENSE.md                             # NANCL 2.0 许可证副本
 │  └─ test-harness.mjs                       # CI 使用的 mock-ctx DSH harness
 ├─ tests/test_cryptomath_mcp.py              # 60 项单元 + MCP 协议测试
 ├─ tests/test_dsh_sync.py                    # 共享核心与 DSH 工具 schema 一致性检查
+├─ LICENSE.md                               # NANCL 2.0 — 非商业署名与 Claude 禁用许可
 ├─ README.md                                 # 本中英对照 README
 └─ .gitignore
 ```
@@ -558,6 +564,6 @@ CI 不安装 Lean，因此真实的 Lean/Mathlib 执行不在 CI 中测试：`le
 
 ## 许可与来源
 
-目前尚未添加许可证文件。如需授予复用权利，请自行添加（例如 MIT）。
+CryptoMath+ 依照 **NANCL 2.0 — 非商业署名与 Claude 禁用许可**（首字母缩写：NANCL）提供，与竹明阁项目采用相同条款。许可允许出于个人学习、研究或其他非商业目的查阅、本地运行、复制，以及为非商业目的免费分发完整、未经修改的副本，但须保留 **zedeo7** 的署名；商业用途，以及修改、制作或分发衍生作品不在授权范围内。受保护材料不得以任何形式直接或间接用于 Claude AI。完整中英文条款见 [`LICENSE.md`](LICENSE.md)；中英文有歧义时以中文为准。第三方组件仍依其各自许可证分发。
 
 Codex 插件与 DSH bundle 都是同一数学核心的原创实现；DSH 宿主适配与 Python bridge 位于 `dsh-plugin/`。AES S 盒与 PRESENT S 盒数据来自公开标准/论文，仅用作测试向量。

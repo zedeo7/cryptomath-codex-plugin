@@ -43,6 +43,15 @@ class DshSyncTests(unittest.TestCase):
         expected.sort(key=lambda spec: spec["name"])
         self.assertEqual(exported, expected)
 
+    def test_license_copies_are_identical(self):
+        with open(os.path.join(ROOT, "LICENSE.md"), "rb") as handle:
+            root = handle.read()
+        self.assertIn(b"NANCL 2.0", root)
+        self.assertIn("CryptoMath+".encode("utf-8"), root)
+        for rel in (("plugins", "cryptomath", "LICENSE.md"), ("dsh-plugin", "LICENSE.md")):
+            with open(os.path.join(ROOT, *rel), "rb") as handle:
+                self.assertEqual(handle.read(), root, "license copy differs: " + "/".join(rel))
+
     def test_dsh_bundle_manifest(self):
         with open(os.path.join(DSH, "package.json"), encoding="utf-8") as handle:
             package = json.load(handle)

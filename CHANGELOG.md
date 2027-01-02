@@ -6,6 +6,10 @@
 - Merged the native DeepSeek Harness plugin into the monorepo at `dsh-plugin/` (package `@local/cryptomath-dsh`, version 1.4.1). It registers the 14 CryptoMath tools as `cryptomath_*` through `ctx.tools.register`, adds `cryptomath_guide`, and forwards calls to the shared dependency-free Python core through `server/bridge.py`.
 - `tests/test_dsh_sync.py`: verifies that the four shared Python modules are byte-identical between `plugins/cryptomath/server/` and `dsh-plugin/server/`, that `dsh-plugin/tools.json` matches `TOOL_SPECS`, and that the DSH bundle manifest/patch are present.
 
+### License
+- Added `LICENSE.md` at the repository root and identical copies under `plugins/cryptomath/` and `dsh-plugin/`, using **NANCL 2.0** (Noncommercial Attribution and No-Claude License), the same terms as Bamboo Annals under the new acronym.
+- Updated README/DETAIL license wording; `tests/test_dsh_sync.py` now verifies the three license copies are identical.
+
 ### Changed
 - Repository renamed on GitHub from `cryptomath-codex-plugin` to `cryptomath-plus`; project branding is now **CryptoMath+**. The README was reorganized around both plugins while keeping the original technical content.
 - Codex plugin display name, developer name, descriptions, prompts, and metadata now use CryptoMath+ and link to the new repository (plugin/tool identifiers and version 1.4.1 are unchanged).

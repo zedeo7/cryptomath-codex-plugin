@@ -43,4 +43,8 @@ The patch row has an empty config by default. Optional keys:
 - `lean_check` runs local Lean/Lake only if a toolchain is already installed and trusted; the plugin never installs Lean/Mathlib.
 - The operational-wording check in `cryptomath_formalize_request` is literal keyword matching; negated scope wording can trigger it.
 - The DSH bundle and the Codex plugin are separate installations that share the same Python math core; installing or updating one does not change the other.
-- Keep the four shared Python modules byte-identical between `plugins/cryptomath/server/` and `dsh-plugin/server/`; `tests/test_dsh_sync.py` checks this in CI.
+- Keep the four shared Python modules byte-identical between `plugins/cryptomath/server/` and `dsh-plugin/server/`; `tests/test_dsh_sync.py` checks this.
+
+## License
+
+CryptoMath+ and this DSH bundle are provided under the [NANCL 2.0 — Noncommercial Attribution and No-Claude License](LICENSE.md), the same terms used by the Bamboo Annals project. Personal, research and other noncommercial use is permitted with attribution to zedeo7; commercial use and derivative works are not licensed; covered material may not be used with Claude AI directly or indirectly. The full bilingual text is in [`LICENSE.md`](LICENSE.md); the Chinese text controls in case of ambiguity.
